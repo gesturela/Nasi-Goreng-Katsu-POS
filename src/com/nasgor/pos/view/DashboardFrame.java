@@ -1320,6 +1320,11 @@ public class DashboardFrame extends javax.swing.JFrame {
         buttonTambahResep.setMaximumSize(new java.awt.Dimension(138, 32));
         buttonTambahResep.setMinimumSize(new java.awt.Dimension(138, 32));
         buttonTambahResep.setPreferredSize(new java.awt.Dimension(100, 50));
+        buttonTambahResep.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonTambahResepActionPerformed(evt);
+            }
+        });
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
@@ -1494,7 +1499,11 @@ public class DashboardFrame extends javax.swing.JFrame {
         buttonEditSupplier.setMaximumSize(new java.awt.Dimension(138, 32));
         buttonEditSupplier.setMinimumSize(new java.awt.Dimension(138, 32));
         buttonEditSupplier.setPreferredSize(new java.awt.Dimension(100, 50));
-
+        buttonEditSupplier.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonEditSupplierActionPerformed(evt);
+            }
+        });
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.gridwidth = 2;
@@ -4111,6 +4120,10 @@ public class DashboardFrame extends javax.swing.JFrame {
             JOptionPane.showMessageDialog(this, "Kesalahan koneksi database: " + e.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_buttonEditResepActionPerformed
+
+    private void buttonTambahResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahResepActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_buttonTambahResepActionPerformed
 
     /**
      * @param args the command line arguments
