@@ -1499,11 +1499,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         buttonEditSupplier.setMaximumSize(new java.awt.Dimension(138, 32));
         buttonEditSupplier.setMinimumSize(new java.awt.Dimension(138, 32));
         buttonEditSupplier.setPreferredSize(new java.awt.Dimension(100, 50));
-        buttonEditSupplier.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                buttonEditSupplierActionPerformed(evt);
-            }
-        });
+
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.gridwidth = 2;
@@ -4123,6 +4119,63 @@ public class DashboardFrame extends javax.swing.JFrame {
 
     private void buttonTambahResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahResepActionPerformed
         // TODO add your handling code here:
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        
+        try (Connection conn = DatabaseConfig.getConnection()) 
+        {
+            TambahResepFrame tambahResepFrame = new TambahResepFrame(this, true);
+            tambahResepFrame.clearComboBoxes();
+
+            // 1. Refactor: Load Data Referensi (Modularisasi logika fetching)
+            try (PreparedStatement psMenu = conn.prepareStatement("SELECT nama_menu FROM menu ORDER BY nama_menu ASC");
+                ResultSet rsMenu = psMenu.executeQuery()) 
+            {
+                while (rsMenu.next()) 
+                {
+                    tambahResepFrame.addMenuToCombo(rsMenu.getString("nama_menu"));
+                }
+            }
+
+            try (PreparedStatement psBahan = conn.prepareStatement("SELECT nama_bahan FROM bahan ORDER BY nama_bahan ASC");
+                ResultSet rsBahan = psBahan.executeQuery()) 
+            {
+                while (rsBahan.next()) 
+                {
+                    tambahResepFrame.addBahanToCombo(rsBahan.getString("nama_bahan"));
+                }
+            }
+
+            String[] LIST_SATUAN = {
+                "Gram (gr)", "Mililiter (ml)", "Butir (btr)", "Pieces (pcs)", "Buah (bh)", "Sendok Makan (sdm)", 
+                "Sendok Teh (sdt)", "Siung (siung)", "Iris (iris)", "Lembar (lbr)", "Batang (btg)", "Bungkus (bks)", "Pack (pack)", "Ruas (ruas)", 
+                "Jumput (jmpt)", "Kilogram (kg)", "Liter (l)"
+            };
+
+            // 2. Load Daftar Satuan dari Konstanta
+            for (String s : LIST_SATUAN)
+            {
+                tambahResepFrame.addSatuanToCombo(s);
+            }
+
+            // 3. Generate ID & Setup Frame
+            // Jika IdGenerator membutuhkan koneksi database, lewatkan parameter 'conn' di sini untuk efisiensi
+            String idResep = IdGenerator.generateResepId();
+            tambahResepFrame.setupTambahResepFrame(idResep);
+
+            // 4. Finalisasi UI State
+            tambahResepFrame.setLocationRelativeTo(this);
+            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            tambahResepFrame.setVisible(true);
+        } 
+        catch (SQLException e) 
+        {
+            javax.swing.JOptionPane.showMessageDialog(this, "Kesalahan database: " + e.getMessage(), "Database Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+        }
+        finally 
+        {
+            // Memastikan kursor kembali ke default meskipun terjadi RuntimeException
+            this.setCursor(java.awt.Cursor.getDefaultCursor());
+        }
     }//GEN-LAST:event_buttonTambahResepActionPerformed
 
     /**

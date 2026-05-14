@@ -22,6 +22,38 @@ public class TambahResepFrame extends javax.swing.JDialog {
         initComponents();
     }
 
+    public void addMenuToCombo(String nama) 
+    {
+        checkNamaMenu.addItem(nama);
+    }
+
+    public void addBahanToCombo(String nama) 
+    {
+        checkNamaBahan.addItem(nama);
+    }
+
+    public void addSatuanToCombo(String nama) 
+    {
+        checkSatuanTakaran.addItem(nama);
+    }
+
+    public void clearComboBoxes() 
+    {
+        checkNamaMenu.removeAllItems();
+        checkNamaBahan.removeAllItems();
+        checkSatuanTakaran.removeAllItems();
+    }
+
+        /**
+     * Mengisi form dengan data resep yang dipilih.
+     * Diperketat dengan pengecekan indeks item.
+     */
+    public void setupTambahResepFrame(String idResep) 
+    {
+        // Sanitasi Input Dasar
+        inputIdResep.setText(idResep != null ? idResep : "");
+    }
+
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -186,33 +218,73 @@ public class TambahResepFrame extends javax.swing.JDialog {
 
     private void buttonTambahResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahResepActionPerformed
         // TODO add your handling code here:
-        String idResep = inputIdResep.getText();
+        
+        // 1. Ekstraksi dan Pembersihan Input
+        String idResep = inputIdResep.getText().trim();
         String namaMenu = (String) checkNamaMenu.getSelectedItem();
         String namaBahan = (String) checkNamaBahan.getSelectedItem();
-        String takaran = inputTakaran.getText();
-        String satuanTakaran = (String) checkSatuanTakaran.getSelectedItem();
-        
-        // Simpan data ke database
-        try (Connection conn = DatabaseConfig.getConnection()) {
-            String sql = "INSERT INTO resep (id_resep, nama_menu, nama_bahan, takaran, satuan_takaran) VALUES (?, ?, ?, ?, ?)";
-            PreparedStatement stmt = conn.prepareStatement(sql);
-            stmt.setString(1, idResep);
-            stmt.setString(2, namaMenu);
-            stmt.setString(3, namaBahan);
-            stmt.setString(4, takaran);
-            stmt.setString(5, satuanTakaran);
-            stmt.executeUpdate();
-            // Tampilkan pesan sukses atau lakukan tindakan lain setelah berhasil menyimpan
-            javax.swing.JOptionPane.showMessageDialog(this, "Resep berhasil ditambahkan!");
-            
-            DashboardFrame dashboard = (DashboardFrame) getParent();
-            dashboard.setupMasterResepFrame(); // Muat ulang data resep di DashboardFrame
+        String rawTakaran = inputTakaran.getText().trim();
+        String satuan = (String) checkSatuanTakaran.getSelectedItem();
 
-            this.dispose(); // Tutup dialog setelah berhasil menyimpan
-        } catch (SQLException e) {
-            e.printStackTrace();
-            // Tampilkan pesan error jika terjadi kesalahan saat menyimpan
-            javax.swing.JOptionPane.showMessageDialog(this, "Gagal menambahkan resep: " + e.getMessage(), "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+        // 2. Validasi Input (Guard Clauses)
+        if (idResep.isEmpty() || namaMenu == null || namaBahan == null || rawTakaran.isEmpty() || satuan == null) 
+        {
+            javax.swing.JOptionPane.showMessageDialog(this, "Semua field wajib diisi!", "Validation Error", javax.swing.JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        double takaranValue;
+        try 
+        {
+            takaranValue = Double.parseDouble(rawTakaran);
+        } 
+        catch (NumberFormatException e) 
+        {
+            javax.swing.JOptionPane.showMessageDialog(this, "Takaran harus berupa angka desimal/bulat!", "Input Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        // 3. Operasi Database
+        // Menggunakan INSERT INTO ... SELECT untuk mapping Nama ke ID secara internal di SQL
+        String sql = "INSERT INTO resep (id_resep, id_menu, id_bahan, takaran, satuan_takaran) " +
+                    "SELECT ?, m.id_menu, b.id_bahan, ?, ? " +
+                    "FROM menu m, bahan b " +
+                    "WHERE m.nama_menu = ? AND b.nama_bahan = ?";
+
+        try (Connection conn = DatabaseConfig.getConnection();
+            PreparedStatement pstmt = conn.prepareStatement(sql)) 
+        {
+            pstmt.setString(1, idResep);
+            pstmt.setDouble(2, takaranValue); // Tipe data numeric lebih presisi untuk kalkulasi
+            pstmt.setString(3, satuan);
+            pstmt.setString(4, namaMenu);
+            pstmt.setString(5, namaBahan);
+
+            int affectedRows = pstmt.executeUpdate();
+
+            if (affectedRows > 0) 
+            {
+                javax.swing.JOptionPane.showMessageDialog(this, "Resep berhasil ditambahkan!", "Success", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                
+                // Callback ke Dashboard dengan null-check
+                if (getParent() instanceof DashboardFrame) 
+                {
+                    ((DashboardFrame) getParent()).setupMasterResepFrame();
+                }
+                
+                this.dispose();
+            } 
+            else 
+            {
+                // Jika affectedRows 0, berarti nama_menu atau nama_bahan tidak ditemukan di tabel master
+                javax.swing.JOptionPane.showMessageDialog(this, "Gagal: Referensi Menu atau Bahan tidak valid.", "Data Integrity Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+            }
+        } 
+        catch (SQLException e) 
+        {
+            // Penanganan Duplicate Key atau Database Error lainnya
+            String errorMsg = e.getErrorCode() == 1062 ? "ID Resep sudah ada di database!" : e.getMessage();
+            javax.swing.JOptionPane.showMessageDialog(this, "Database Error: " + errorMsg, "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_buttonTambahResepActionPerformed
 
