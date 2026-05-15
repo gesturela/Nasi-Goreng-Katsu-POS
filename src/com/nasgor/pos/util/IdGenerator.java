@@ -22,7 +22,7 @@ public class IdGenerator
 
         // Menggunakan try-with-resources untuk memastikan resource DB ditutup otomatis
         try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement pst = conn.prepareStatement("SELECT id_user FROM users WHERE id_user LIKE ? ORDER BY id_user DESC LIMIT 1")) 
+             PreparedStatement pst = conn.prepareStatement("SELECT id_user FROM user WHERE id_user LIKE ? ORDER BY id_user DESC LIMIT 1")) 
         {
             pst.setString(1, prefix + "%");
             try (ResultSet rs = pst.executeQuery()) 
@@ -257,7 +257,7 @@ public class IdGenerator
         int lastId = 0;
 
         try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement pst = conn.prepareStatement("SELECT id_pembelian FROM pembelian WHERE id_pembelian LIKE ? ORDER BY id_pembelian DESC LIMIT 1")) 
+             PreparedStatement pst = conn.prepareStatement("SELECT id_pembelian FROM pembelian_bahan WHERE id_pembelian LIKE ? ORDER BY id_pembelian DESC LIMIT 1")) 
         {
             pst.setString(1, prefix + "%");
             try (ResultSet rs = pst.executeQuery()) 

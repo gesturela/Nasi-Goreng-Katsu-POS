@@ -500,6 +500,8 @@ public class Main {
                 else 
                 {
                     DashboardFrame dashboardFrame = new DashboardFrame();
+                    
+                    dashboardFrame.setExtendedState(java.awt.Frame.MAXIMIZED_BOTH); // Buka fullscreen
                     dashboardFrame.setVisible(true);
                     dashboardFrame.setLocationRelativeTo(null);
                 }
