@@ -9,8 +9,9 @@ import java.sql.SQLException;
 import javax.swing.JOptionPane;
 
 import com.nasgor.pos.config.DatabaseConfig;
+import com.nasgor.pos.utils.UserSession;
+
 import org.mindrot.jbcrypt.BCrypt;
-import com.nasgor.pos.util.UserSession;
 
 /*
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license

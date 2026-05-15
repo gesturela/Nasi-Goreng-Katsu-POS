@@ -1,4 +1,4 @@
-package com.nasgor.pos.util;
+package com.nasgor.pos.utils;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;

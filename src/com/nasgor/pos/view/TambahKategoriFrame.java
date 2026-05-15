@@ -4,7 +4,7 @@
  */
 package com.nasgor.pos.view;
 import com.nasgor.pos.config.DatabaseConfig;
-import com.nasgor.pos.util.IdGenerator;
+import com.nasgor.pos.utils.IdGenerator;
 
 import javax.swing.JOptionPane;
 import java.sql.Connection;
@@ -209,8 +209,6 @@ public class TambahKategoriFrame extends javax.swing.JDialog {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton buttonBatalTambahKategori;
-    private javax.swing.JButton buttonSimpanEditKategori;
-    private javax.swing.JButton buttonSimpanEditKategori1;
     private javax.swing.JButton buttonTambahKategori;
     private javax.swing.JTextField inputIdKategori;
     private javax.swing.JTextField inputNamaKategori;

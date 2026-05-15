@@ -5,13 +5,11 @@
 package com.nasgor.pos.view;
 import com.nasgor.pos.config.DatabaseConfig;
 
-import java.beans.DefaultPersistenceDelegate;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import javax.swing.JOptionPane;
 
-import com.nasgor.pos.view.DashboardFrame;
 /**
  *
  * @author sante

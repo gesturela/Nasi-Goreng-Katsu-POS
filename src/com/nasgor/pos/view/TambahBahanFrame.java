@@ -3,8 +3,9 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
  */
 package com.nasgor.pos.view;
-import com.nasgor.pos.util.IdGenerator;
 import com.nasgor.pos.config.DatabaseConfig;
+import com.nasgor.pos.utils.IdGenerator;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;

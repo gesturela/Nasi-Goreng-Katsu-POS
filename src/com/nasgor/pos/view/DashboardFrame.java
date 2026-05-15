@@ -1,24 +1,21 @@
 package com.nasgor.pos.view;
 
-import com.formdev.flatlaf.ui.FlatListCellBorder.Default;
+import com.nasgor.pos.controller.RestockController;
+import com.nasgor.pos.controller.KasirController;
+import com.nasgor.pos.model.Pesanan;
 import com.nasgor.pos.config.DatabaseConfig;
+import com.nasgor.pos.utils.CurrencyHelper;
+import com.nasgor.pos.utils.IdGenerator;
+import com.nasgor.pos.utils.UserSession;
 
+import java.awt.Color;
 import java.sql.Connection;
-import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
 import javax.swing.JOptionPane;
 import javax.swing.table.DefaultTableModel;
-
-import javax.swing.RowFilter;
-import javax.swing.table.TableRowSorter;
-
-import com.nasgor.pos.util.CurrencyHelper;
-import com.nasgor.pos.util.ReceiptUtil;
-import com.nasgor.pos.util.UserSession;
-import com.nasgor.pos.util.IdGenerator;
 
 import java.time.LocalDate;
 
@@ -52,6 +49,702 @@ public class DashboardFrame extends javax.swing.JFrame {
         initComponents();
     }
 
+    public void setupAnalisisKeuanganFrame()
+    {
+        // ========================================================================
+        // INISIALISASI STATUS UI
+        // Mengunci kursor menjadi mode loading untuk memberikan umpan balik visual
+        // ========================================================================
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+
+        // ========================================================================
+        // BLOK 1: KARTU INDIKATOR (KPI) & GRAFIK MARGIN KEUNTUNGAN
+        // ========================================================================
+        {
+            labelTotalOmzetRevenue.setText("Rp 0");
+            labelTotalPengeluaranExpense.setText("Rp 0");
+            labelLabaKotorGrossProfit.setText("Rp 0");
+            panelChartMarginKeuntungan.removeAll();
+
+            double totalOmzet = 0.0;
+            double totalPengeluaran = 0.0;
+            double labaKotor = 0.0;
+            double marginPersen = 0.0;
+
+            String sqlKPI = "SELECT " +
+                            "(SELECT IFNULL(SUM(total_harga), 0) FROM transaksi) AS omzet, " +
+                            "(SELECT IFNULL(SUM(total_beli), 0) FROM pembelian_bahan) AS expense";
+
+            try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sqlKPI);
+                ResultSet rs = ps.executeQuery())
+            {
+                if (rs.next())
+                {
+                    totalOmzet = rs.getDouble("omzet");
+                    totalPengeluaran = rs.getDouble("expense");
+                    labaKotor = totalOmzet - totalPengeluaran;
+                    
+                    if (totalOmzet > 0)
+                    {
+                        marginPersen = (labaKotor / totalOmzet) * 100;
+                    }
+                }
+
+                labelTotalOmzetRevenue.setText(CurrencyHelper.formatRupiah(totalOmzet));
+                labelTotalPengeluaranExpense.setText(CurrencyHelper.formatRupiah(totalPengeluaran));
+                labelLabaKotorGrossProfit.setText(CurrencyHelper.formatRupiah(labaKotor));
+
+                DefaultPieDataset<String> datasetMargin = new DefaultPieDataset<>();
+                datasetMargin.setValue("Laba", marginPersen);
+                datasetMargin.setValue("Beban/Modal", (100.0 - marginPersen));
+
+                JFreeChart donutChart = ChartFactory.createPieChart(null, datasetMargin, false, true, false);
+                org.jfree.chart.plot.PiePlot<?> plotMargin = (org.jfree.chart.plot.PiePlot<?>) donutChart.getPlot();
+                
+                plotMargin.setInteriorGap(0.04);
+                plotMargin.setOutlineVisible(false);
+                plotMargin.setBackgroundPaint(Color.WHITE);
+                plotMargin.setSectionPaint("Laba", new Color(0, 204, 102)); 
+                plotMargin.setSectionPaint("Beban/Modal", new Color(230, 230, 230)); 
+                plotMargin.setLabelGenerator(null); 
+
+                ChartPanel chartPanelMargin = new ChartPanel(donutChart);
+                panelChartMarginKeuntungan.setLayout(new java.awt.BorderLayout());
+                panelChartMarginKeuntungan.add(chartPanelMargin, java.awt.BorderLayout.CENTER);
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Audit KPI Error] Gagal menghitung KPI Keuangan: " + e.getMessage());
+            }
+            finally
+            {
+                panelChartMarginKeuntungan.revalidate();
+                panelChartMarginKeuntungan.repaint();
+            }
+        }
+
+        // ========================================================================
+        // BLOK 2: GRAFIK TREN PENDAPATAN VS PENGELUARAN (LINE CHART)
+        // ========================================================================
+        {
+            panelChartIncomeVsExpense.removeAll();
+            DefaultCategoryDataset datasetIE = new DefaultCategoryDataset();
+
+            String sqlIE = "SELECT tgl, SUM(income) AS total_income, SUM(expense) AS total_expense " +
+                        "FROM (" +
+                        "  SELECT DATE(tanggal) AS tgl, total_harga AS income, 0 AS expense FROM transaksi " +
+                        "  UNION ALL " +
+                        "  SELECT DATE(tanggal_pembelian) AS tgl, 0 AS income, total_beli AS expense FROM pembelian_bahan" +
+                        ") combined " +
+                        "GROUP BY tgl ORDER BY tgl ASC LIMIT 30";
+
+            try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sqlIE);
+                ResultSet rs = ps.executeQuery())
+            {
+                boolean dataDitemukan = false;
+                while (rs.next())
+                {
+                    dataDitemukan = true;
+                    String tanggal = rs.getString("tgl");
+                    datasetIE.addValue(rs.getDouble("total_income"), "Pendapatan", tanggal);
+                    datasetIE.addValue(rs.getDouble("total_expense"), "Pengeluaran", tanggal);
+                }
+
+                if (!dataDitemukan)
+                {
+                    datasetIE.addValue(0, "Pendapatan", "N/A");
+                    datasetIE.addValue(0, "Pengeluaran", "N/A");
+                }
+
+                JFreeChart lineChart = ChartFactory.createLineChart(null, "Tanggal", "Rupiah", datasetIE, org.jfree.chart.plot.PlotOrientation.VERTICAL, true, true, false);
+                org.jfree.chart.plot.CategoryPlot plotIE = lineChart.getCategoryPlot();
+                org.jfree.chart.renderer.category.LineAndShapeRenderer rendererIE = new org.jfree.chart.renderer.category.LineAndShapeRenderer();
+
+                rendererIE.setSeriesPaint(0, new java.awt.Color(46, 204, 113));
+                rendererIE.setSeriesStroke(0, new java.awt.BasicStroke(2.5f));
+                rendererIE.setSeriesPaint(1, new java.awt.Color(231, 76, 60));
+                rendererIE.setSeriesStroke(1, new java.awt.BasicStroke(2.5f));
+                rendererIE.setDefaultShapesVisible(true); // Menambahkan titik pada garis
+
+                plotIE.setRenderer(rendererIE);
+                plotIE.setBackgroundPaint(java.awt.Color.WHITE);
+                plotIE.setRangeGridlinePaint(java.awt.Color.GRAY);
+
+                ChartPanel chartPanelIE = new ChartPanel(lineChart);
+                panelChartIncomeVsExpense.setLayout(new java.awt.BorderLayout());
+                panelChartIncomeVsExpense.add(chartPanelIE, java.awt.BorderLayout.CENTER);
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Audit Chart Error] Gagal memuat tren finansial: " + e.getMessage());
+            }
+            finally
+            {
+                panelChartIncomeVsExpense.revalidate();
+                panelChartIncomeVsExpense.repaint();
+            }
+        }
+
+        // ========================================================================
+        // BLOK 3: TABEL ANALISIS HPP & PROFITABILITAS MENU
+        // ========================================================================
+        {
+            DefaultTableModel modelHPP = (DefaultTableModel) tableAnalisisHPPandProfitabilitas.getModel();
+            modelHPP.setRowCount(0); 
+
+            String sqlHPP = "SELECT m.nama_menu, m.harga AS harga_jual, " +
+                            "(SELECT SUM(r.takaran * COALESCE(" +
+                            "    (SELECT dp.harga_beli FROM detail_pembelian dp " +
+                            "     WHERE dp.id_bahan = r.id_bahan " +
+                            "     ORDER BY dp.id_detail_pembelian DESC LIMIT 1), 0)) " +
+                            " FROM resep r WHERE r.id_menu = m.id_menu) AS estimasi_hpp " +
+                            "FROM menu m ORDER BY m.nama_menu ASC";
+
+            try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sqlHPP);
+                ResultSet rs = ps.executeQuery())
+            {
+                while (rs.next())
+                {
+                    String namaMenu = rs.getString("nama_menu");
+                    double hargaJual = rs.getDouble("harga_jual");
+                    double hpp = rs.getDouble("estimasi_hpp");
+                    
+                    double profitNominal = hargaJual - hpp;
+                    double profitMargin = (hargaJual > 0) ? (profitNominal / hargaJual) * 100 : 0.0;
+
+                    modelHPP.addRow(new Object[] 
+                    {
+                        namaMenu,
+                        CurrencyHelper.formatRupiah(hpp),
+                        CurrencyHelper.formatRupiah(hargaJual),
+                        String.format("%.2f%%", profitMargin)
+                    });
+                }
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Audit HPP Error] Gagal memuat analisis HPP: " + e.getMessage());
+            }
+        }
+
+        // ========================================================================
+        // BLOK 4: TABEL BUKU KAS TERPADU (GENERAL LEDGER)
+        // ========================================================================
+        {
+            DefaultTableModel modelKas = (DefaultTableModel) tableBukuKasTerpadu.getModel();
+            modelKas.setRowCount(0);
+
+            String sqlBukuKas = "SELECT waktu, tipe, ref_id, deskripsi, jumlah FROM (" +
+                                "  SELECT t.tanggal AS waktu, 'MASUK' AS tipe, t.id_transaksi AS ref_id, " +
+                                "         CONCAT(u.nama_user, ' (Kasir): Penjualan Menu Nasgor') AS deskripsi, " +
+                                "         t.total_harga AS jumlah " +
+                                "  FROM transaksi t JOIN user u ON t.id_user = u.id_user " +
+                                "  UNION ALL " +
+                                "  SELECT p.tanggal_pembelian AS waktu, 'KELUAR' AS tipe, p.id_pembelian AS ref_id, " +
+                                "         CONCAT(u.nama_user, ' (Admin): Pembelian Bahan ke ', s.nama_supplier) AS deskripsi, " +
+                                "         p.total_beli AS jumlah " +
+                                "  FROM pembelian_bahan p JOIN user u ON p.id_user = u.id_user " +
+                                "  JOIN supplier s ON p.id_supplier = s.id_supplier " +
+                                ") AS buku_kas " +
+                                "ORDER BY waktu DESC LIMIT 150";
+
+            try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sqlBukuKas);
+                ResultSet rs = ps.executeQuery())
+            {
+                while (rs.next())
+                {
+                    modelKas.addRow(new Object[] 
+                    {
+                        rs.getTimestamp("waktu"),
+                        rs.getString("tipe"),
+                        rs.getString("ref_id"),
+                        rs.getString("deskripsi"),
+                        CurrencyHelper.formatRupiah(rs.getDouble("jumlah"))
+                    });
+                }
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Audit Buku Kas Error] Gagal memuat Buku Kas Terpadu: " + e.getMessage());
+            }
+        }
+
+        // ========================================================================
+        // BLOK 5: GRAFIK AKUNTABILITAS STAF (BAR CHART HORIZONTAL)
+        // ========================================================================
+        {
+            chartPenjualanKasirBulanIni.removeAll();
+            DefaultCategoryDataset datasetKasir = new DefaultCategoryDataset();
+
+            String sqlKasir = "SELECT u.nama_user, SUM(t.total_harga) AS total_omzet " +
+                            "FROM transaksi t JOIN user u ON t.id_user = u.id_user " +
+                            "WHERE MONTH(t.tanggal) = MONTH(CURRENT_DATE) " +
+                            "AND YEAR(t.tanggal) = YEAR(CURRENT_DATE) " +
+                            "GROUP BY u.nama_user ORDER BY total_omzet DESC";
+
+            try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sqlKasir);
+                ResultSet rs = ps.executeQuery())
+            {
+                boolean adaTransaksi = false;
+                while (rs.next())
+                {
+                    adaTransaksi = true;
+                    datasetKasir.addValue(rs.getDouble("total_omzet"), "Omzet", rs.getString("nama_user"));
+                }
+
+                if (!adaTransaksi)
+                {
+                    datasetKasir.addValue(0, "Omzet", "Belum Ada Data");
+                }
+
+                JFreeChart barChart = ChartFactory.createBarChart(null, "Staf Kasir", "Rupiah", datasetKasir, org.jfree.chart.plot.PlotOrientation.HORIZONTAL, false, true, false);
+                org.jfree.chart.plot.CategoryPlot plotKasir = barChart.getCategoryPlot();
+                
+                plotKasir.setBackgroundPaint(java.awt.Color.WHITE);
+                plotKasir.setRangeGridlinePaint(java.awt.Color.LIGHT_GRAY);
+
+                org.jfree.chart.renderer.category.BarRenderer rendererKasir = (org.jfree.chart.renderer.category.BarRenderer) plotKasir.getRenderer();
+                rendererKasir.setSeriesPaint(0, new java.awt.Color(52, 152, 219)); 
+                
+                ChartPanel chartPanelKasir = new ChartPanel(barChart);
+                chartPenjualanKasirBulanIni.setLayout(new java.awt.BorderLayout());
+                chartPenjualanKasirBulanIni.add(chartPanelKasir, java.awt.BorderLayout.CENTER);
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Audit Kasir Error] Gagal memuat performa kasir: " + e.getMessage());
+            }
+            finally
+            {
+                chartPenjualanKasirBulanIni.revalidate();
+                chartPenjualanKasirBulanIni.repaint();
+            }
+        }
+
+        // ========================================================================
+        // BLOK 6: GRAFIK TREN METODE PEMBAYARAN (DONUT CHART)
+        // ========================================================================
+        {
+            panelChartMetodePembayaranTren.removeAll();
+            DefaultPieDataset<String> datasetMetode = new DefaultPieDataset<>();
+
+            String sqlMetode = "SELECT metode_bayar, COUNT(*) AS jumlah_trx " +
+                            "FROM transaksi " +
+                            "WHERE MONTH(tanggal) = MONTH(CURRENT_DATE) " +
+                            "AND YEAR(tanggal) = YEAR(CURRENT_DATE) " +
+                            "GROUP BY metode_bayar";
+
+            try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sqlMetode);
+                ResultSet rs = ps.executeQuery())
+            {
+                boolean dataTersedia = false;
+                while (rs.next())
+                {
+                    dataTersedia = true;
+                    datasetMetode.setValue(rs.getString("metode_bayar"), rs.getInt("jumlah_trx"));
+                }
+
+                if (!dataTersedia)
+                {
+                    datasetMetode.setValue("Belum Ada Transaksi", 1);
+                }
+
+                JFreeChart donutMetode = ChartFactory.createPieChart(null, datasetMetode, true, true, false);
+                org.jfree.chart.plot.PiePlot<?> plotMetode = (org.jfree.chart.plot.PiePlot<?>) donutMetode.getPlot();
+                
+                plotMetode.setInteriorGap(0.15); 
+                plotMetode.setOutlineVisible(false);
+                plotMetode.setBackgroundPaint(java.awt.Color.WHITE);
+                plotMetode.setShadowPaint(null); 
+
+                plotMetode.setSectionPaint("Tunai", new java.awt.Color(46, 204, 113));
+                plotMetode.setSectionPaint("QRIS", new java.awt.Color(52, 152, 219));
+                plotMetode.setSectionPaint("Transfer", new java.awt.Color(230, 126, 34));
+                
+                plotMetode.setLabelGenerator(new org.jfree.chart.labels.StandardPieSectionLabelGenerator("{0} ({2})"));
+                plotMetode.setLabelBackgroundPaint(new java.awt.Color(245, 245, 245));
+
+                ChartPanel chartPanelMetode = new ChartPanel(donutMetode);
+                panelChartMetodePembayaranTren.setLayout(new java.awt.BorderLayout());
+                panelChartMetodePembayaranTren.add(chartPanelMetode, java.awt.BorderLayout.CENTER);
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Audit Metode Error] Gagal memuat tren pembayaran: " + e.getMessage());
+            }
+            finally
+            {
+                panelChartMetodePembayaranTren.revalidate();
+                panelChartMetodePembayaranTren.repaint();
+            }
+        }
+
+        // ========================================================================
+        // RESTORE UI STATUS
+        // ========================================================================
+        this.setCursor(java.awt.Cursor.getDefaultCursor());
+    }
+    public void setupLaporanPembelianFrame()
+    {
+        // 1. Reset UI & Inisialisasi State Awal
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        
+        labelTotalPengeluaranBulanIni.setText("Rp 0");
+        labelTotalTransaksiRestok.setText("0");
+        labelSupplierUtama.setText("-");
+        labelBahanPalingBanyakDibeli.setText("-");
+
+        DefaultTableModel modelLog = (DefaultTableModel) tableLogPembelian.getModel();
+        modelLog.setRowCount(0);
+
+        DefaultTableModel modelDetail = (DefaultTableModel) tableDetailItemPembelian.getModel();
+        modelDetail.setRowCount(0);
+
+        // Reset Chart Panels
+        panelChartTrenPengeluaran.removeAll();
+        panelChartPengeluaranPersupplier.removeAll();
+
+        // Dataset untuk Visualisasi Grafik
+        DefaultCategoryDataset areaDataset = new DefaultCategoryDataset();
+        DefaultPieDataset<String> pieDataset = new DefaultPieDataset<>();
+
+        // 2. Operasi Database Terpadu
+        try (Connection conn = DatabaseConfig.getConnection())
+        {
+            // QUERY A: Ringkasan Statistik (Summary Cards)
+            String sqlSummary = "SELECT " +
+                                "IFNULL(SUM(total_beli), 0) AS pengeluaran_bulan_ini, " +
+                                "COUNT(id_pembelian) AS total_trx, " +
+                                "(SELECT s.nama_supplier FROM pembelian_bahan pb JOIN supplier s ON pb.id_supplier = s.id_supplier GROUP BY s.id_supplier ORDER BY SUM(pb.total_beli) DESC LIMIT 1) AS top_vendor, " +
+                                "(SELECT b.nama_bahan FROM detail_pembelian dp JOIN bahan b ON dp.id_bahan = b.id_bahan GROUP BY b.id_bahan ORDER BY SUM(dp.jumlah) DESC LIMIT 1) AS top_bahan " +
+                                "FROM pembelian_bahan WHERE MONTH(tanggal_pembelian) = MONTH(CURRENT_DATE) AND YEAR(tanggal_pembelian) = YEAR(CURRENT_DATE)";
+
+            try (PreparedStatement ps = conn.prepareStatement(sqlSummary);
+                ResultSet rs = ps.executeQuery())
+            {
+                if (rs.next())
+                {
+                    labelTotalPengeluaranBulanIni.setText(CurrencyHelper.formatRupiah(rs.getDouble("pengeluaran_bulan_ini")));
+                    labelTotalTransaksiRestok.setText(String.valueOf(rs.getInt("total_trx")));
+                    labelSupplierUtama.setText(rs.getString("top_vendor") != null ? rs.getString("top_vendor") : "-");
+                    labelBahanPalingBanyakDibeli.setText(rs.getString("top_bahan") != null ? rs.getString("top_bahan") : "-");
+                }
+            }
+
+            // QUERY B: Tabel Log Pembelian (Master)
+            String sqlLog = "SELECT p.id_pembelian, s.nama_supplier, u.nama_user, p.tanggal_pembelian, p.total_beli " +
+                            "FROM pembelian_bahan p " +
+                            "JOIN supplier s ON p.id_supplier = s.id_supplier " +
+                            "JOIN user u ON p.id_user = u.id_user " +
+                            "ORDER BY p.tanggal_pembelian DESC LIMIT 100";
+
+            try (PreparedStatement ps = conn.prepareStatement(sqlLog);
+                ResultSet rs = ps.executeQuery())
+            {
+                while (rs.next())
+                {
+                    modelLog.addRow(new Object[] {
+                        rs.getString("id_pembelian"),
+                        rs.getString("nama_user"),
+                        rs.getString("nama_supplier"),
+                        rs.getTimestamp("tanggal_pembelian"),
+                        CurrencyHelper.formatRupiah(rs.getDouble("total_beli"))
+                    });
+                }
+            }
+
+            // QUERY C: Data Tren Pengeluaran (Area Chart)
+            // Mengelompokkan berdasarkan minggu untuk visualisasi yang lebih halus
+            String sqlArea = "SELECT WEEK(tanggal_pembelian) as minggu, SUM(total_beli) as total " +
+                            "FROM pembelian_bahan WHERE MONTH(tanggal_pembelian) = MONTH(CURRENT_DATE) " +
+                            "GROUP BY minggu ORDER BY minggu ASC";
+
+            try (PreparedStatement ps = conn.prepareStatement(sqlArea);
+                ResultSet rs = ps.executeQuery())
+            {
+                int weekCounter = 1;
+                while (rs.next())
+                {
+                    areaDataset.addValue(rs.getDouble("total"), "Pengeluaran", "Minggu " + weekCounter++);
+                }
+                
+                if (areaDataset.getColumnCount() == 0) areaDataset.addValue(0, "Pengeluaran", "N/A");
+            }
+
+            // QUERY D: Data Pengeluaran per Supplier (Pie Chart)
+            String sqlPie = "SELECT s.nama_supplier, SUM(p.total_beli) as total " +
+                            "FROM pembelian_bahan p JOIN supplier s ON p.id_supplier = s.id_supplier " +
+                            "GROUP BY s.nama_supplier";
+
+            try (PreparedStatement ps = conn.prepareStatement(sqlPie);
+                ResultSet rs = ps.executeQuery())
+            {
+                while (rs.next())
+                {
+                    pieDataset.setValue(rs.getString("nama_supplier"), rs.getDouble("total"));
+                }
+            }
+
+            // 3. Rendering Visualisasi (JFreeChart Integration)
+            // Area Chart: Tren Pengeluaran
+            JFreeChart areaChart = ChartFactory.createAreaChart(null, "Minggu", "Jumlah (Rp)", areaDataset, PlotOrientation.VERTICAL, false, true, false);
+            ChartPanel cpArea = new ChartPanel(areaChart);
+            panelChartTrenPengeluaran.setLayout(new java.awt.BorderLayout());
+            panelChartTrenPengeluaran.add(cpArea, java.awt.BorderLayout.CENTER);
+
+            // Pie Chart: Pengeluaran per Supplier
+            JFreeChart pieChart = ChartFactory.createPieChart(null, pieDataset, true, true, false);
+            ChartPanel cpPie = new ChartPanel(pieChart);
+            panelChartPengeluaranPersupplier.setLayout(new java.awt.BorderLayout());
+            panelChartPengeluaranPersupplier.add(cpPie, java.awt.BorderLayout.CENTER);
+
+        }
+        catch (SQLException e)
+        {
+            System.err.println("[Critical Error] Laporan Pembelian Database: " + e.getMessage());
+            JOptionPane.showMessageDialog(this, "Gagal memuat data laporan pembelian.");
+        }
+        finally
+        {
+            // Refresh UI secara paksa
+            panelChartTrenPengeluaran.revalidate();
+            panelChartTrenPengeluaran.repaint();
+            panelChartPengeluaranPersupplier.revalidate();
+            panelChartPengeluaranPersupplier.repaint();
+            this.setCursor(java.awt.Cursor.getDefaultCursor());
+        }
+    }
+    
+    public void setupLaporanInventarisFrame()
+    {
+        // ========================================================================
+        // INISIALISASI STATUS UI
+        // Mengunci kursor menjadi mode loading untuk memberikan umpan balik visual
+        // ========================================================================
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+
+        // ========================================================================
+        // RESET MODEL TABEL DETAIL & RIWAYAT (DIKOSONGKAN SAAT AWAL MUAT)
+        // ========================================================================
+        {
+            ((DefaultTableModel) tableDetailPergerakanStok.getModel()).setRowCount(0); 
+            ((DefaultTableModel) tableRiwayatStokMasuk.getModel()).setRowCount(0);
+            ((DefaultTableModel) tableRiwayatStokKeluar.getModel()).setRowCount(0);
+        }
+
+        // ========================================================================
+        // BLOK 1: KARTU INDIKATOR (SUMMARY CARDS)
+        // ========================================================================
+        {
+            labelLaporanTotalJenisBahan.setText("0 Items");
+            labelLaporanBahanStokKritis.setText("0 Items");
+            labelLaporanTotalNilaiAset.setText("Rp 0");
+            labelLaporanBahanCepatHabis.setText("-");
+
+            // Subquery terpadu untuk efisiensi pembacaan data agregat
+            String sqlSummary = "SELECT " +
+                                "(SELECT COUNT(*) FROM bahan) AS total_jenis, " +
+                                "(SELECT COUNT(*) FROM bahan WHERE stok < 5) AS stok_kritis, " +
+                                "(SELECT SUM(b.stok * COALESCE((SELECT dp.harga_beli FROM detail_pembelian dp WHERE dp.id_bahan = b.id_bahan ORDER BY dp.id_detail_pembelian DESC LIMIT 1), 0)) FROM bahan b) AS nilai_aset, " +
+                                "(SELECT b.nama_bahan FROM resep r JOIN bahan b ON r.id_bahan = b.id_bahan JOIN detail_transaksi dt ON r.id_menu = dt.id_menu GROUP BY b.id_bahan ORDER BY SUM(dt.jumlah * r.takaran) DESC LIMIT 1) AS paling_laris";
+
+            try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sqlSummary);
+                ResultSet rs = ps.executeQuery())
+            {
+                if (rs.next())
+                {
+                    labelLaporanTotalJenisBahan.setText(rs.getInt("total_jenis") + " Items");
+                    labelLaporanBahanStokKritis.setText(rs.getInt("stok_kritis") + " Items");
+                    labelLaporanTotalNilaiAset.setText(CurrencyHelper.formatRupiah(rs.getDouble("nilai_aset")));
+                    
+                    String bahanLaris = rs.getString("paling_laris");
+                    labelLaporanBahanCepatHabis.setText(bahanLaris != null ? bahanLaris : "Belum Ada Data");
+                }
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Inventaris Error] Gagal memuat ringkasan statistik: " + e.getMessage());
+            }
+        }
+
+        // ========================================================================
+        // BLOK 2: TABEL INVENTARIS REAL-TIME & LOGIKA STATUS
+        // ========================================================================
+        {
+            DefaultTableModel modelRealTime = (DefaultTableModel) tableLaporanInventarisRealTime.getModel(); 
+            modelRealTime.setRowCount(0);
+
+            String sqlBahan = "SELECT id_bahan, nama_bahan, stok, satuan FROM bahan ORDER BY stok ASC";
+            
+            try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sqlBahan);
+                ResultSet rs = ps.executeQuery())
+            {
+                while (rs.next())
+                {
+                    double stok = rs.getDouble("stok");
+                    String status = "Aman";
+                    
+                    // Klasifikasi status stok untuk monitoring operasional
+                    if (stok <= 0) 
+                    {
+                        status = "Habis";
+                    }
+                    else if (stok < 10) 
+                    {
+                        status = "Kritis";
+                    }
+                    else if (stok < 25) 
+                    {
+                        status = "Menipis";
+                    }
+
+                    modelRealTime.addRow(new Object[] 
+                    {
+                        rs.getString("id_bahan"),
+                        rs.getString("nama_bahan"),
+                        stok,
+                        rs.getString("satuan"),
+                        status
+                    });
+                }
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Inventaris Error] Gagal memuat tabel real-time: " + e.getMessage());
+            }
+        }
+
+        // ========================================================================
+        // BLOK 3: GRAFIK TOP 5 STOK TERENDAH (HORIZONTAL BAR CHART)
+        // ========================================================================
+        {
+            panelChartLaporan5StokRendah.removeAll();
+            DefaultCategoryDataset barDataset = new DefaultCategoryDataset();
+            
+            String sqlBar = "SELECT nama_bahan, stok FROM bahan ORDER BY stok ASC LIMIT 5";
+            
+            try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sqlBar);
+                ResultSet rs = ps.executeQuery())
+            {
+                boolean hasData = false;
+                while (rs.next())
+                {
+                    hasData = true;
+                    barDataset.addValue(rs.getDouble("stok"), "Stok Fisik", rs.getString("nama_bahan"));
+                }
+
+                if (!hasData)
+                {
+                    barDataset.addValue(0, "Stok Fisik", "N/A");
+                }
+
+                JFreeChart barChart = ChartFactory.createBarChart(
+                    null, 
+                    "Nama Bahan", 
+                    "Jumlah Satuan", 
+                    barDataset, 
+                    org.jfree.chart.plot.PlotOrientation.HORIZONTAL, 
+                    false, 
+                    true, 
+                    false
+                );
+
+                // Kustomisasi Visual Bar Chart
+                org.jfree.chart.plot.CategoryPlot plotBar = barChart.getCategoryPlot();
+                plotBar.setBackgroundPaint(java.awt.Color.WHITE);
+                plotBar.setRangeGridlinePaint(java.awt.Color.LIGHT_GRAY);
+
+                org.jfree.chart.renderer.category.BarRenderer rendererBar = (org.jfree.chart.renderer.category.BarRenderer) plotBar.getRenderer();
+                // Warna Oranye/Peringatan untuk menyoroti urgensi restock
+                rendererBar.setSeriesPaint(0, new java.awt.Color(230, 126, 34)); 
+
+                org.jfree.chart.ChartPanel barPanel = new org.jfree.chart.ChartPanel(barChart);
+                panelChartLaporan5StokRendah.setLayout(new java.awt.BorderLayout());
+                panelChartLaporan5StokRendah.add(barPanel, java.awt.BorderLayout.CENTER);
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Inventaris Chart Error] Gagal memuat grafik stok terendah: " + e.getMessage());
+            }
+            finally
+            {
+                panelChartLaporan5StokRendah.revalidate();
+                panelChartLaporan5StokRendah.repaint();
+            }
+        }
+
+        // ========================================================================
+        // BLOK 4: GRAFIK KOMPOSISI SATUAN (PIE CHART)
+        // ========================================================================
+        {
+            panelChartLaporanKomposisiSatuan.removeAll();
+            DefaultPieDataset<String> pieDataset = new DefaultPieDataset<>();
+            
+            String sqlPie = "SELECT satuan, COUNT(*) as jumlah FROM bahan GROUP BY satuan";
+            
+            try (Connection conn = DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sqlPie);
+                ResultSet rs = ps.executeQuery())
+            {
+                boolean hasData = false;
+                while (rs.next())
+                {
+                    hasData = true;
+                    pieDataset.setValue(rs.getString("satuan"), rs.getInt("jumlah"));
+                }
+
+                if (!hasData)
+                {
+                    pieDataset.setValue("N/A", 1);
+                }
+
+                JFreeChart pieChart = ChartFactory.createPieChart(
+                    null, 
+                    pieDataset, 
+                    true,  // Legend aktif
+                    true, 
+                    false
+                );
+
+                // Kustomisasi Visual Pie Chart
+                org.jfree.chart.plot.PiePlot<?> plotPie = (org.jfree.chart.plot.PiePlot<?>) pieChart.getPlot();
+                plotPie.setBackgroundPaint(java.awt.Color.WHITE);
+                plotPie.setOutlineVisible(false);
+                plotPie.setShadowPaint(null); // Desain flat modern
+                
+                // Format label agar menampilkan Satuan & Angkanya
+                plotPie.setLabelGenerator(new org.jfree.chart.labels.StandardPieSectionLabelGenerator("{0} ({1} Item)"));
+                plotPie.setLabelBackgroundPaint(new java.awt.Color(245, 245, 245));
+
+                org.jfree.chart.ChartPanel piePanel = new org.jfree.chart.ChartPanel(pieChart);
+                panelChartLaporanKomposisiSatuan.setLayout(new java.awt.BorderLayout());
+                panelChartLaporanKomposisiSatuan.add(piePanel, java.awt.BorderLayout.CENTER);
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Inventaris Chart Error] Gagal memuat komposisi satuan: " + e.getMessage());
+            }
+            finally
+            {
+                panelChartLaporanKomposisiSatuan.revalidate();
+                panelChartLaporanKomposisiSatuan.repaint();
+            }
+        }
+
+        // ========================================================================
+        // RESTORE UI STATUS
+        // ========================================================================
+        this.setCursor(java.awt.Cursor.getDefaultCursor());
+    }
     public void setupLaporanPenjualanFrame() 
     {
         // 1. Inisialisasi UI & Reset State
@@ -634,23 +1327,22 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
     }
 
-    /**
-     * Melakukan inisialisasi mendalam untuk Panel Restock/Pembelian.
-     * Mencakup sinkronisasi statistik, pengisian referensi data, dan reset form.
+    /** 
+     * Melakukan setup awal untuk form transaksi restock bahan.
+     * Melakukan reset UI, sinkronisasi data, dan inisialisasi komponen terkait.
      */
     public void setupTransaksiRestockFrame() 
     {
-        // 1. UI Reset & Identitas Transaksi
-        // Menggunakan ID pembelian_bahan sesuai skema database
+        // ============================================================
+        // 1. UI RESET & IDENTITAS TRANSAKSI
+        // ============================================================
         labelRestockNoTransaksi.setText(IdGenerator.generatePembelianId());
-        
-        // Menggunakan nama_user dari tabel user
         labelRestockNamaAdmin.setText(UserSession.getNamaLengkap()); 
         inputRestockTanggalPembelian.setText(LocalDate.now().toString());
         
-        // Reset Input Fields untuk kebersihan data
-        inputRestockHargaBeliSatuan.setText("0");
-        inputRestockJumlah.setText("");
+        // Reset Input Fields (Harga disiapkan bersih untuk input manual)
+        inputRestockHargaBeliSatuan.setText("Masukkan harga beli");
+        inputRestockJumlah.setText("Masukkan jumlah");
         inputRestockSatuanBahan.setText("-");
         labelRestockTotalBayar.setText("Rp 0");
 
@@ -658,90 +1350,77 @@ public class DashboardFrame extends javax.swing.JFrame {
         DefaultTableModel model = (DefaultTableModel) tableRestockTransaksi.getModel();
         model.setRowCount(0);
 
-        // 2. Sinkronisasi Data Database (Independent Queries)
+        // ============================================================
+        // 2. SINKRONISASI DATA DATABASE (Optimized Batch Execution)
+        // ============================================================
         this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
         
-        try (Connection conn = DatabaseConfig.getConnection()) 
+        // Query Statistik menggunakan COALESCE mencegah NullPointerException jika data kosong
+        String sqlStats = "SELECT " +
+                        "(SELECT COUNT(*) FROM bahan WHERE stok < 5) AS total_kritis, " +
+                        "(SELECT GROUP_CONCAT(nama_bahan SEPARATOR ', ') FROM bahan WHERE stok < 5) AS nama_kritis, " +
+                        "(SELECT COALESCE(SUM(total_beli), 0) FROM pembelian_bahan " +
+                        " WHERE MONTH(tanggal_pembelian) = MONTH(CURRENT_DATE) " +
+                        " AND YEAR(tanggal_pembelian) = YEAR(CURRENT_DATE)) AS pengeluaran_bulan_ini, " +
+                        "(SELECT COUNT(*) FROM supplier) AS jumlah_supplier";
+
+        String sqlBahan = "SELECT nama_bahan FROM bahan ORDER BY nama_bahan ASC";
+        String sqlSupplier = "SELECT nama_supplier FROM supplier ORDER BY nama_supplier ASC";
+
+        // Menggabungkan statement dalam satu blok try-with-resources untuk mencegah memory leak
+        try (Connection conn = DatabaseConfig.getConnection();
+            PreparedStatement psStats = conn.prepareStatement(sqlStats);
+            ResultSet rsStats = psStats.executeQuery();
+            PreparedStatement psBahan = conn.prepareStatement(sqlBahan);
+            ResultSet rsBahan = psBahan.executeQuery();
+            PreparedStatement psSupplier = conn.prepareStatement(sqlSupplier);
+            ResultSet rsSupplier = psSupplier.executeQuery()) 
         {
-            // QUERY 1: Statistik Ringkasan & Detail Bahan Kritis
-            // Filter bulan DAN tahun berjalan untuk akurasi pengeluaran bulanan
-            String sqlStats = "SELECT " +
-                            "(SELECT COUNT(*) FROM bahan WHERE stok < 5) AS total_kritis, " +
-                            "(SELECT GROUP_CONCAT(nama_bahan SEPARATOR ', ') FROM bahan WHERE stok < 5) AS nama_kritis, " +
-                            "(SELECT SUM(total_beli) FROM pembelian_bahan " +
-                            " WHERE MONTH(tanggal_pembelian) = MONTH(CURRENT_DATE) " +
-                            " AND YEAR(tanggal_pembelian) = YEAR(CURRENT_DATE)) AS pengeluaran_bulan_ini, " +
-                            "(SELECT COUNT(*) FROM supplier) AS jumlah_supplier";
-
-            try (PreparedStatement ps = conn.prepareStatement(sqlStats);
-                ResultSet rs = ps.executeQuery()) 
+            // KELOMPOK 1: Load Data Statistik Ringkasan Dashboard Restock
+            if (rsStats.next()) 
             {
-                if (rs.next()) 
-                {
-                    int totalKritis = rs.getInt("total_kritis");
-                    String daftarNamaKritis = rs.getString("nama_kritis");
-                    
-                    labelRestockDibawahMinimum.setText(String.valueOf(totalKritis));
-                    // Tooltip informatif untuk membantu admin melihat daftar belanja cepat
-                    labelRestockDibawahMinimum.setToolTipText(totalKritis > 0 ? "Bahan kritis: " + daftarNamaKritis : "Stok aman.");
-                    
-                    double pengeluaran = rs.getDouble("pengeluaran_bulan_ini");
-                    labelRestockTotalPengeluaran.setText(CurrencyHelper.formatRupiah(pengeluaran));
-                    
-                    labelRestockSupplierAktif.setText(String.valueOf(rs.getInt("jumlah_supplier")));
-                }
+                int totalKritis = rsStats.getInt("total_kritis");
+                String daftarNamaKritis = rsStats.getString("nama_kritis");
+                double pengeluaran = rsStats.getDouble("pengeluaran_bulan_ini");
+                
+                labelRestockDibawahMinimum.setText(String.valueOf(totalKritis));
+                labelRestockDibawahMinimum.setToolTipText(totalKritis > 0 ? "Bahan kritis: " + daftarNamaKritis : "Stok aman.");
+                labelRestockTotalPengeluaran.setText(CurrencyHelper.formatRupiah(pengeluaran));
+                labelRestockSupplierAktif.setText(String.valueOf(rsStats.getInt("jumlah_supplier")));
             }
 
-            // QUERY 2: Load Data Bahan (Berdasarkan Tabel bahan)
+            // KELOMPOK 2: Populate ComboBox Komponen Bahan
             checkRestockPilihBahan.removeAllItems();
-            String sqlBahan = "SELECT nama_bahan FROM bahan ORDER BY nama_bahan ASC";
-            try (PreparedStatement ps = conn.prepareStatement(sqlBahan);
-                ResultSet rs = ps.executeQuery()) 
+            while (rsBahan.next()) 
             {
-                while (rs.next()) 
-                {
-                    checkRestockPilihBahan.addItem(rs.getString("nama_bahan"));
-                }
+                checkRestockPilihBahan.addItem(rsBahan.getString("nama_bahan"));
             }
 
-            // QUERY 3: Load Data Supplier (Berdasarkan Tabel supplier)
+            // KELOMPOK 3: Populate ComboBox Komponen Supplier
             checkRestockSupplier.removeAllItems();
-            String sqlSupplier = "SELECT nama_supplier FROM supplier ORDER BY nama_supplier ASC";
-            try (PreparedStatement ps = conn.prepareStatement(sqlSupplier);
-                ResultSet rs = ps.executeQuery()) 
+            while (rsSupplier.next()) 
             {
-                while (rs.next()) 
-                {
-                    checkRestockSupplier.addItem(rs.getString("nama_supplier"));
-                }
+                checkRestockSupplier.addItem(rsSupplier.getString("nama_supplier"));
             }
             
-            // 3. Inisialisasi Detail untuk Item Pertama yang Terpilih
+            // ============================================================
+            // 3. INISIALISASI SATUAN (Bypass Harga Terakhir / Pure Manual Input)
+            // ============================================================
             String selectedBahan = (String) checkRestockPilihBahan.getSelectedItem();
             if (selectedBahan != null) 
             {
-                // Mengambil satuan dari tabel bahan dan harga terakhir dari detail_pembelian
-                String sqlDetail = "SELECT b.satuan, " +
-                                "(SELECT dp.harga_beli FROM detail_pembelian dp " +
-                                " JOIN bahan b2 ON dp.id_bahan = b2.id_bahan " +
-                                " WHERE b2.nama_bahan = ? " +
-                                " ORDER BY dp.id_detail_pembelian DESC LIMIT 1) AS harga_terakhir " +
-                                "FROM bahan b WHERE b.nama_bahan = ?";
+                // Query disederhanakan murni hanya mengambil kolom satuan dari tabel bahan
+                String sqlSatuan = "SELECT satuan FROM bahan WHERE nama_bahan = ?";
                 
-                try (PreparedStatement psDetail = conn.prepareStatement(sqlDetail))
+                try (PreparedStatement psSatuan = conn.prepareStatement(sqlSatuan))
                 {
-                    psDetail.setString(1, selectedBahan);
-                    psDetail.setString(2, selectedBahan);
+                    psSatuan.setString(1, selectedBahan);
                     
-                    try (ResultSet rsDetail = psDetail.executeQuery())
+                    try (ResultSet rsSatuan = psSatuan.executeQuery())
                     {
-                        if (rsDetail.next())
+                        if (rsSatuan.next())
                         {
-                            inputRestockSatuanBahan.setText(rsDetail.getString("satuan"));
-                            double harga = rsDetail.getDouble("harga_terakhir");
-                            
-                            // Casting ke int untuk menghilangkan desimal pada input harga beli
-                            inputRestockHargaBeliSatuan.setText(String.valueOf((int) harga));
+                            inputRestockSatuanBahan.setText(rsSatuan.getString("satuan"));
                         }
                     }
                 }
@@ -749,47 +1428,19 @@ public class DashboardFrame extends javax.swing.JFrame {
         } 
         catch (SQLException e) 
         {
-            System.err.println("[Database Error] Gagal setup Restock: " + e.getMessage());
+            System.err.println("[Database Error] Gagal melakukan inisialisasi form Restock: " + e.getMessage());
             JOptionPane.showMessageDialog(this, 
                 "Gagal melakukan sinkronisasi data restock!\n" + e.getMessage(), 
-                "Error", 
+                "Database Connectivity Error", 
                 JOptionPane.ERROR_MESSAGE);
         }
         finally 
         {
+            // Menjamin state cursor kembali normal meskipun terjadi SQL Exception
             this.setCursor(java.awt.Cursor.getDefaultCursor());
         }
     }
-    /**
-     * Mengambil id_menu dari database berdasarkan nama_menu.
-     * @param nama Nama menu yang dicari.
-     * @return String id_menu jika ditemukan, null jika tidak ditemukan.
-     */
-    private String getIdMenuByName(String nama) 
-    {
-        String idMenu = null;
-        String sql = "SELECT id_menu FROM menu WHERE nama_menu = ?";
 
-        try (Connection conn = DatabaseConfig.getConnection();
-            PreparedStatement ps = conn.prepareStatement(sql)) 
-        {
-            ps.setString(1, nama);
-            
-            try (ResultSet rs = ps.executeQuery()) 
-            {
-                if (rs.next()) 
-                {
-                    idMenu = rs.getString("id_menu");
-                }
-            }
-        } 
-        catch (SQLException e) 
-        {
-            System.err.println("[NASGORKATSU] Gagal Lookup ID Menu: " + e.getMessage());
-        }
-
-        return idMenu;
-    }
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -925,13 +1576,14 @@ public class DashboardFrame extends javax.swing.JFrame {
         buttonPilihMenu = new javax.swing.JButton();
         inputSearchPilihMenu = new javax.swing.JTextField();
         buttonClearPilihMenu = new javax.swing.JButton();
+        comboKategoriMenu = new javax.swing.JComboBox<>();
         ProsesOrderan = new javax.swing.JPanel();
         jLabel16 = new javax.swing.JLabel();
         buttonProsesKurangiJumlah = new javax.swing.JButton();
         buttonProsesTambahJumlah = new javax.swing.JButton();
         jLabel17 = new javax.swing.JLabel();
         jLabel18 = new javax.swing.JLabel();
-        buttonBayarProsesOrderan = new javax.swing.JButton();
+        buttonKasirProsesPembayaran = new javax.swing.JButton();
         toggleButtonTunai = new javax.swing.JToggleButton();
         toggleButtonQris = new javax.swing.JToggleButton();
         toggleButtonBank = new javax.swing.JToggleButton();
@@ -982,7 +1634,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         buttonRestockSimpanTransaksi = new javax.swing.JButton();
         NavigasiLaporan = new javax.swing.JPanel();
         tabbedLaporan = new javax.swing.JTabbedPane();
-        jPanel40 = new javax.swing.JPanel();
+        LaporanPenjualan = new javax.swing.JPanel();
         jPanel44 = new javax.swing.JPanel();
         jLabel1 = new javax.swing.JLabel();
         labelLaporanTotalOmzet = new javax.swing.JLabel();
@@ -1015,80 +1667,100 @@ public class DashboardFrame extends javax.swing.JFrame {
         jLabel11 = new javax.swing.JLabel();
         jScrollPane2 = new javax.swing.JScrollPane();
         tableLaporanDetailItem = new javax.swing.JTable();
-        jPanel41 = new javax.swing.JPanel();
-        jPanel7 = new javax.swing.JPanel();
-        jLabel12 = new javax.swing.JLabel();
-        jPanel48 = new javax.swing.JPanel();
-        jLabel13 = new javax.swing.JLabel();
-        jLabel14 = new javax.swing.JLabel();
-        jComboBox2 = new javax.swing.JComboBox<>();
-        jLabel19 = new javax.swing.JLabel();
-        jComboBox3 = new javax.swing.JComboBox<>();
-        jButton2 = new javax.swing.JButton();
-        jPanel49 = new javax.swing.JPanel();
-        jPanel50 = new javax.swing.JPanel();
-        jLabel66 = new javax.swing.JLabel();
-        jLabel69 = new javax.swing.JLabel();
-        jPanel51 = new javax.swing.JPanel();
-        jLabel67 = new javax.swing.JLabel();
-        jLabel70 = new javax.swing.JLabel();
-        jPanel52 = new javax.swing.JPanel();
-        jLabel68 = new javax.swing.JLabel();
-        jLabel71 = new javax.swing.JLabel();
-        jPanel53 = new javax.swing.JPanel();
-        jPanel54 = new javax.swing.JPanel();
-        jLabel72 = new javax.swing.JLabel();
-        jPanel55 = new javax.swing.JPanel();
-        jLabel73 = new javax.swing.JLabel();
-        jPanel56 = new javax.swing.JPanel();
-        jScrollPane11 = new javax.swing.JScrollPane();
-        jTable3 = new javax.swing.JTable();
-        jLabel74 = new javax.swing.JLabel();
-        jPanel42 = new javax.swing.JPanel();
-        jPanel57 = new javax.swing.JPanel();
-        jLabel75 = new javax.swing.JLabel();
-        jDateChooser2 = new com.toedter.calendar.JDateChooser();
-        jComboBox4 = new javax.swing.JComboBox<>();
-        jButton3 = new javax.swing.JButton();
-        jPanel58 = new javax.swing.JPanel();
-        jLabel76 = new javax.swing.JLabel();
-        jPanel59 = new javax.swing.JPanel();
-        jLabel77 = new javax.swing.JLabel();
-        jPanel60 = new javax.swing.JPanel();
-        jLabel78 = new javax.swing.JLabel();
-        jPanel61 = new javax.swing.JPanel();
-        jLabel79 = new javax.swing.JLabel();
-        jPanel62 = new javax.swing.JPanel();
-        jScrollPane12 = new javax.swing.JScrollPane();
-        jTable9 = new javax.swing.JTable();
-        jLabel80 = new javax.swing.JLabel();
+        LaporanStokInventaris = new javax.swing.JPanel();
         jPanel43 = new javax.swing.JPanel();
-        jPanel66 = new javax.swing.JPanel();
+        jLabel12 = new javax.swing.JLabel();
+        labelLaporanTotalJenisBahan = new javax.swing.JLabel();
+        jPanel52 = new javax.swing.JPanel();
+        jLabel14 = new javax.swing.JLabel();
+        labelLaporanBahanStokKritis = new javax.swing.JLabel();
+        jPanel53 = new javax.swing.JPanel();
+        jLabel37 = new javax.swing.JLabel();
+        labelLaporanTotalNilaiAset = new javax.swing.JLabel();
+        jPanel54 = new javax.swing.JPanel();
+        jLabel46 = new javax.swing.JLabel();
+        labelLaporanBahanCepatHabis = new javax.swing.JLabel();
+        jPanel7 = new javax.swing.JPanel();
+        jLabel68 = new javax.swing.JLabel();
+        jScrollPane11 = new javax.swing.JScrollPane();
+        tableLaporanInventarisRealTime = new javax.swing.JTable();
+        jPanel40 = new javax.swing.JPanel();
+        jLabel69 = new javax.swing.JLabel();
+        panelChartLaporan5StokRendah = new javax.swing.JPanel();
+        jPanel41 = new javax.swing.JPanel();
+        jLabel70 = new javax.swing.JLabel();
+        panelChartLaporanKomposisiSatuan = new javax.swing.JPanel();
+        jPanel42 = new javax.swing.JPanel();
+        jLabel71 = new javax.swing.JLabel();
+        jLabel72 = new javax.swing.JLabel();
+        jScrollPane15 = new javax.swing.JScrollPane();
+        tableRiwayatStokMasuk = new javax.swing.JTable();
+        jScrollPane16 = new javax.swing.JScrollPane();
+        tableRiwayatStokKeluar = new javax.swing.JTable();
+        jLabel73 = new javax.swing.JLabel();
+        jScrollPane18 = new javax.swing.JScrollPane();
+        tableDetailPergerakanStok = new javax.swing.JTable();
+        jLabel67 = new javax.swing.JLabel();
+        LaporanPembelian = new javax.swing.JPanel();
+        jPanel48 = new javax.swing.JPanel();
+        jLabel44 = new javax.swing.JLabel();
+        labelTotalPengeluaranBulanIni = new javax.swing.JLabel();
+        jPanel49 = new javax.swing.JPanel();
+        jLabel66 = new javax.swing.JLabel();
+        labelTotalTransaksiRestok = new javax.swing.JLabel();
+        jPanel50 = new javax.swing.JPanel();
+        jLabel74 = new javax.swing.JLabel();
+        labelSupplierUtama = new javax.swing.JLabel();
+        jPanel51 = new javax.swing.JPanel();
+        jLabel75 = new javax.swing.JLabel();
+        labelBahanPalingBanyakDibeli = new javax.swing.JLabel();
+        jLabel13 = new javax.swing.JLabel();
+        jLabel19 = new javax.swing.JLabel();
+        jPanel55 = new javax.swing.JPanel();
+        jLabel76 = new javax.swing.JLabel();
+        panelChartTrenPengeluaran = new javax.swing.JPanel();
+        jPanel56 = new javax.swing.JPanel();
+        jLabel77 = new javax.swing.JLabel();
+        panelChartPengeluaranPersupplier = new javax.swing.JPanel();
+        jPanel57 = new javax.swing.JPanel();
+        jLabel78 = new javax.swing.JLabel();
+        jScrollPane12 = new javax.swing.JScrollPane();
+        tableLogPembelian = new javax.swing.JTable();
+        jPanel58 = new javax.swing.JPanel();
+        jLabel79 = new javax.swing.JLabel();
+        jScrollPane17 = new javax.swing.JScrollPane();
+        tableDetailItemPembelian = new javax.swing.JTable();
+        AnalisisKeuangan = new javax.swing.JPanel();
+        jLabel80 = new javax.swing.JLabel();
+        jPanel59 = new javax.swing.JPanel();
         jLabel81 = new javax.swing.JLabel();
-        jMonthChooser1 = new com.toedter.calendar.JMonthChooser();
-        jYearChooser1 = new com.toedter.calendar.JYearChooser();
-        jButton4 = new javax.swing.JButton();
-        jPanel64 = new javax.swing.JPanel();
-        jPanel70 = new javax.swing.JPanel();
-        jLabel82 = new javax.swing.JLabel();
-        jLabel89 = new javax.swing.JLabel();
-        jPanel71 = new javax.swing.JPanel();
+        labelTotalOmzetRevenue = new javax.swing.JLabel();
+        jPanel60 = new javax.swing.JPanel();
         jLabel83 = new javax.swing.JLabel();
-        jLabel88 = new javax.swing.JLabel();
-        jPanel72 = new javax.swing.JPanel();
-        jLabel84 = new javax.swing.JLabel();
-        jLabel87 = new javax.swing.JLabel();
-        jPanel73 = new javax.swing.JPanel();
+        labelTotalPengeluaranExpense = new javax.swing.JLabel();
+        jPanel61 = new javax.swing.JPanel();
         jLabel85 = new javax.swing.JLabel();
-        jLabel86 = new javax.swing.JLabel();
-        jPanel65 = new javax.swing.JPanel();
-        jPanel67 = new javax.swing.JPanel();
-        jLabel90 = new javax.swing.JLabel();
-        jPanel68 = new javax.swing.JPanel();
-        jLabel91 = new javax.swing.JLabel();
+        labelLabaKotorGrossProfit = new javax.swing.JLabel();
+        jPanel62 = new javax.swing.JPanel();
+        jLabel87 = new javax.swing.JLabel();
+        panelChartMarginKeuntungan = new javax.swing.JPanel();
         jPanel63 = new javax.swing.JPanel();
+        jLabel89 = new javax.swing.JLabel();
+        panelChartIncomeVsExpense = new javax.swing.JPanel();
+        jPanel64 = new javax.swing.JPanel();
+        jLabel90 = new javax.swing.JLabel();
         jScrollPane13 = new javax.swing.JScrollPane();
-        jTable10 = new javax.swing.JTable();
+        tableAnalisisHPPandProfitabilitas = new javax.swing.JTable();
+        jPanel65 = new javax.swing.JPanel();
+        jLabel91 = new javax.swing.JLabel();
+        jScrollPane19 = new javax.swing.JScrollPane();
+        tableBukuKasTerpadu = new javax.swing.JTable();
+        jPanel66 = new javax.swing.JPanel();
+        jLabel95 = new javax.swing.JLabel();
+        chartPenjualanKasirBulanIni = new javax.swing.JPanel();
+        panelChartMetodePembayaranTren = new javax.swing.JPanel();
+        jLabel96 = new javax.swing.JLabel();
+        jLabel97 = new javax.swing.JLabel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         getContentPane().setLayout(new java.awt.GridBagLayout());
@@ -2411,7 +3083,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jLabel15.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         jLabel15.setText("PILIH MENU");
         gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
@@ -2422,11 +3094,11 @@ public class DashboardFrame extends javax.swing.JFrame {
 
             },
             new String [] {
-                "ID Menu", "Nama Menu", "Harga", "Status"
+                "ID Menu", "Kategori", "Nama Menu", "Harga", "Status"
             }
         ) {
             boolean[] canEdit = new boolean [] {
-                false, false, false, false
+                false, false, false, false, false
             };
 
             public boolean isCellEditable(int rowIndex, int columnIndex) {
@@ -2442,10 +3114,11 @@ public class DashboardFrame extends javax.swing.JFrame {
             tablePilihMenu.getColumnModel().getColumn(1).setResizable(false);
             tablePilihMenu.getColumnModel().getColumn(2).setResizable(false);
             tablePilihMenu.getColumnModel().getColumn(3).setResizable(false);
+            tablePilihMenu.getColumnModel().getColumn(4).setResizable(false);
         }
 
         gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 2;
+        gridBagConstraints.gridy = 3;
         gridBagConstraints.gridwidth = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
@@ -2460,14 +3133,14 @@ public class DashboardFrame extends javax.swing.JFrame {
             }
         });
         gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridy = 4;
         gridBagConstraints.gridwidth = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel9.add(buttonPilihMenu, gridBagConstraints);
 
-        inputSearchPilihMenu.setText("Cari nama menu/kategori...");
+        inputSearchPilihMenu.setText("Cari nama menu...");
         inputSearchPilihMenu.addFocusListener(new java.awt.event.FocusAdapter() {
             public void focusGained(java.awt.event.FocusEvent evt) {
                 inputSearchPilihMenuFocusGained(evt);
@@ -2501,6 +3174,19 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel9.add(buttonClearPilihMenu, gridBagConstraints);
+
+        comboKategoriMenu.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
+        comboKategoriMenu.addItemListener(new java.awt.event.ItemListener() {
+            public void itemStateChanged(java.awt.event.ItemEvent evt) {
+                comboKategoriMenuItemStateChanged(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel9.add(comboKategoriMenu, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridx = 0;
@@ -2574,10 +3260,10 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         ProsesOrderan.add(jLabel18, gridBagConstraints);
 
-        buttonBayarProsesOrderan.setText("Bayar");
-        buttonBayarProsesOrderan.addActionListener(new java.awt.event.ActionListener() {
+        buttonKasirProsesPembayaran.setText("Bayar");
+        buttonKasirProsesPembayaran.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                buttonBayarProsesOrderanActionPerformed(evt);
+                buttonKasirProsesPembayaranActionPerformed(evt);
             }
         });
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -2587,7 +3273,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        ProsesOrderan.add(buttonBayarProsesOrderan, gridBagConstraints);
+        ProsesOrderan.add(buttonKasirProsesPembayaran, gridBagConstraints);
 
         toggleButtonTunai.setBackground(new java.awt.Color(204, 204, 204));
         toggleButtonTunai.setText("Tunai");
@@ -2638,11 +3324,11 @@ public class DashboardFrame extends javax.swing.JFrame {
 
             },
             new String [] {
-                "Nama Menu", "Harga", "Jumlah", "Subtotal"
+                "ID Menu", "Nama Menu", "Harga", "Jumlah", "Subtotal"
             }
         ) {
             boolean[] canEdit = new boolean [] {
-                false, false, false, false
+                true, false, false, false, false
             };
 
             public boolean isCellEditable(int rowIndex, int columnIndex) {
@@ -2654,10 +3340,10 @@ public class DashboardFrame extends javax.swing.JFrame {
         tableProsesOrderan.getTableHeader().setReorderingAllowed(false);
         jScrollPane4.setViewportView(tableProsesOrderan);
         if (tableProsesOrderan.getColumnModel().getColumnCount() > 0) {
-            tableProsesOrderan.getColumnModel().getColumn(0).setResizable(false);
             tableProsesOrderan.getColumnModel().getColumn(1).setResizable(false);
             tableProsesOrderan.getColumnModel().getColumn(2).setResizable(false);
             tableProsesOrderan.getColumnModel().getColumn(3).setResizable(false);
+            tableProsesOrderan.getColumnModel().getColumn(4).setResizable(false);
         }
 
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -3002,18 +3688,43 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel74.add(jLabel93, gridBagConstraints);
 
         checkRestockPilihBahan.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1", "Item 2", "Item 3", "Item 4" }));
+        checkRestockPilihBahan.addItemListener(new java.awt.event.ItemListener() {
+            public void itemStateChanged(java.awt.event.ItemEvent evt) {
+                checkRestockPilihBahanItemStateChanged(evt);
+            }
+        });
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel74.add(checkRestockPilihBahan, gridBagConstraints);
+
+        inputRestockHargaBeliSatuan.setText("Masukkan harga beli");
+        inputRestockHargaBeliSatuan.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent evt) {
+                inputRestockHargaBeliSatuanFocusGained(evt);
+            }
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                inputRestockHargaBeliSatuanFocusLost(evt);
+            }
+        });
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel74.add(inputRestockHargaBeliSatuan, gridBagConstraints);
+
+        inputRestockJumlah.setText("Masukkan jumlah");
+        inputRestockJumlah.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent evt) {
+                inputRestockJumlahFocusGained(evt);
+            }
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                inputRestockJumlahFocusLost(evt);
+            }
+        });
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -3146,7 +3857,7 @@ public class DashboardFrame extends javax.swing.JFrame {
             }
         });
 
-        jPanel40.setLayout(new java.awt.GridBagLayout());
+        LaporanPenjualan.setLayout(new java.awt.GridBagLayout());
 
         jPanel44.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel44.setLayout(new java.awt.GridBagLayout());
@@ -3161,7 +3872,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel44.add(jLabel1, gridBagConstraints);
 
         labelLaporanTotalOmzet.setFont(new java.awt.Font("Times New Roman", 1, 18)); // NOI18N
-        labelLaporanTotalOmzet.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        labelLaporanTotalOmzet.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         labelLaporanTotalOmzet.setText("999");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
@@ -3175,7 +3886,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel40.add(jPanel44, gridBagConstraints);
+        LaporanPenjualan.add(jPanel44, gridBagConstraints);
 
         jPanel45.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel45.setLayout(new java.awt.GridBagLayout());
@@ -3190,7 +3901,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel45.add(jLabel2, gridBagConstraints);
 
         labelLaporanTotalTransaksi.setFont(new java.awt.Font("Times New Roman", 1, 18)); // NOI18N
-        labelLaporanTotalTransaksi.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        labelLaporanTotalTransaksi.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         labelLaporanTotalTransaksi.setText("999");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
@@ -3204,7 +3915,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel40.add(jPanel45, gridBagConstraints);
+        LaporanPenjualan.add(jPanel45, gridBagConstraints);
 
         jPanel46.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel46.setLayout(new java.awt.GridBagLayout());
@@ -3219,7 +3930,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel46.add(jLabel3, gridBagConstraints);
 
         labelLaporanMenuTerlaris.setFont(new java.awt.Font("Times New Roman", 1, 18)); // NOI18N
-        labelLaporanMenuTerlaris.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        labelLaporanMenuTerlaris.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         labelLaporanMenuTerlaris.setText("999");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
@@ -3233,7 +3944,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel40.add(jPanel46, gridBagConstraints);
+        LaporanPenjualan.add(jPanel46, gridBagConstraints);
 
         jPanel47.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel47.setLayout(new java.awt.GridBagLayout());
@@ -3248,7 +3959,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel47.add(jLabel4, gridBagConstraints);
 
         labelLaporanRataRataTransaksi.setFont(new java.awt.Font("Times New Roman", 1, 18)); // NOI18N
-        labelLaporanRataRataTransaksi.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        labelLaporanRataRataTransaksi.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         labelLaporanRataRataTransaksi.setText("999");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
@@ -3262,7 +3973,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel40.add(jPanel47, gridBagConstraints);
+        LaporanPenjualan.add(jPanel47, gridBagConstraints);
 
         jPanel2.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel2.setLayout(new java.awt.GridBagLayout());
@@ -3306,7 +4017,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel40.add(jPanel2, gridBagConstraints);
+        LaporanPenjualan.add(jPanel2, gridBagConstraints);
 
         jPanel3.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel3.setLayout(new java.awt.GridBagLayout());
@@ -3379,7 +4090,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel40.add(jPanel3, gridBagConstraints);
+        LaporanPenjualan.add(jPanel3, gridBagConstraints);
 
         jPanel6.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel6.setLayout(new java.awt.GridBagLayout());
@@ -3491,395 +4202,140 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel40.add(jPanel6, gridBagConstraints);
+        LaporanPenjualan.add(jPanel6, gridBagConstraints);
 
-        tabbedLaporan.addTab("Laporan Penjualan", jPanel40);
+        tabbedLaporan.addTab("Laporan Penjualan", LaporanPenjualan);
 
-        jPanel41.setLayout(new java.awt.GridBagLayout());
+        LaporanStokInventaris.setLayout(new java.awt.GridBagLayout());
 
-        jPanel7.setBackground(new java.awt.Color(255, 0, 51));
-        jPanel7.setLayout(new java.awt.GridBagLayout());
+        jPanel43.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel43.setLayout(new java.awt.GridBagLayout());
 
-        jLabel12.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
-        jLabel12.setText("Laporan Inventaris & Bahan Baku");
+        jLabel12.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel12.setText("TOTAL JENIS BAHAN");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel7.add(jLabel12, gridBagConstraints);
+        jPanel43.add(jLabel12, gridBagConstraints);
 
-        jPanel48.setBackground(new java.awt.Color(255, 255, 0));
-        jPanel48.setLayout(new java.awt.GridBagLayout());
-
-        jLabel13.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        jLabel13.setText("INFORMASI & KONTROL");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel48.add(jLabel13, gridBagConstraints);
-
-        jLabel14.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabel14.setText("Filter Kategori :");
+        labelLaporanTotalJenisBahan.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        labelLaporanTotalJenisBahan.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelLaporanTotalJenisBahan.setText("999");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel48.add(jLabel14, gridBagConstraints);
-
-        jComboBox2.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Semua", "Bahan Utama", "Bumbu", "Toping", "Minuman" }));
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel48.add(jComboBox2, gridBagConstraints);
-
-        jLabel19.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabel19.setText("Filter Status");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 2;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel48.add(jLabel19, gridBagConstraints);
-
-        jComboBox3.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Semua", "Stok Aman", "Stok Menipis/Low", "Habis" }));
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 2;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel48.add(jComboBox3, gridBagConstraints);
-
-        jButton2.setText("Cetak Laporan");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 3;
-        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel48.add(jButton2, gridBagConstraints);
+        jPanel43.add(labelLaporanTotalJenisBahan, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel7.add(jPanel48, gridBagConstraints);
+        LaporanStokInventaris.add(jPanel43, gridBagConstraints);
 
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        jPanel41.add(jPanel7, gridBagConstraints);
-
-        jPanel49.setBackground(new java.awt.Color(255, 255, 0));
-        jPanel49.setLayout(new java.awt.GridBagLayout());
-
-        jPanel50.setBackground(new java.awt.Color(0, 255, 0));
-        jPanel50.setLayout(new java.awt.GridBagLayout());
-
-        jLabel66.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        jLabel66.setText("TOTAL ITEM BAHAN");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel50.add(jLabel66, gridBagConstraints);
-
-        jLabel69.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
-        jLabel69.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabel69.setText("999");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel50.add(jLabel69, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel49.add(jPanel50, gridBagConstraints);
-
-        jPanel51.setBackground(new java.awt.Color(0, 255, 0));
-        jPanel51.setLayout(new java.awt.GridBagLayout());
-
-        jLabel67.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        jLabel67.setText("STATUS KRITIS");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel51.add(jLabel67, gridBagConstraints);
-
-        jLabel70.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
-        jLabel70.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabel70.setText("999");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel51.add(jLabel70, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel49.add(jPanel51, gridBagConstraints);
-
-        jPanel52.setBackground(new java.awt.Color(0, 255, 0));
+        jPanel52.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel52.setLayout(new java.awt.GridBagLayout());
 
-        jLabel68.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        jLabel68.setText("ESTIMASI NILAI STOK");
+        jLabel14.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel14.setText("BAHAN STOK KRITIS");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel52.add(jLabel68, gridBagConstraints);
+        jPanel52.add(jLabel14, gridBagConstraints);
 
-        jLabel71.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
-        jLabel71.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabel71.setText("999");
+        labelLaporanBahanStokKritis.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        labelLaporanBahanStokKritis.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelLaporanBahanStokKritis.setText("999");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel52.add(jLabel71, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel49.add(jPanel52, gridBagConstraints);
+        jPanel52.add(labelLaporanBahanStokKritis, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        jPanel41.add(jPanel49, gridBagConstraints);
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanStokInventaris.add(jPanel52, gridBagConstraints);
 
-        jPanel53.setBackground(new java.awt.Color(0, 255, 0));
+        jPanel53.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel53.setLayout(new java.awt.GridBagLayout());
 
-        jPanel54.setBackground(new java.awt.Color(0, 255, 204));
-
-        jLabel72.setText("Bar Chart (JFreeChart):");
-        jPanel54.add(jLabel72);
-
+        jLabel37.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel37.setText("TOTAL NILAI ASET");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel53.add(jPanel54, gridBagConstraints);
+        jPanel53.add(jLabel37, gridBagConstraints);
 
-        jPanel55.setBackground(new java.awt.Color(0, 255, 204));
-
-        jLabel73.setText("Pie Chart:");
-        jPanel55.add(jLabel73);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel53.add(jPanel55, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 2;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        jPanel41.add(jPanel53, gridBagConstraints);
-
-        jPanel56.setBackground(new java.awt.Color(153, 51, 255));
-        jPanel56.setLayout(new java.awt.GridBagLayout());
-
-        jTable3.setModel(new javax.swing.table.DefaultTableModel(
-            new Object [][] {
-                {null, null, null, null, null, null},
-                {null, null, null, null, null, null},
-                {null, null, null, null, null, null},
-                {null, null, null, null, null, null}
-            },
-            new String [] {
-                "ID Bahan", "Nama Bahan", "Stok Saat Ini", "Satuan", "Stok Minimum", "Status"
-            }
-        ) {
-            boolean[] canEdit = new boolean [] {
-                false, false, false, false, false, false
-            };
-
-            public boolean isCellEditable(int rowIndex, int columnIndex) {
-                return canEdit [columnIndex];
-            }
-        });
-        jTable3.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
-        jTable3.getTableHeader().setResizingAllowed(false);
-        jTable3.getTableHeader().setReorderingAllowed(false);
-        jScrollPane11.setViewportView(jTable3);
-        if (jTable3.getColumnModel().getColumnCount() > 0) {
-            jTable3.getColumnModel().getColumn(0).setResizable(false);
-            jTable3.getColumnModel().getColumn(1).setResizable(false);
-            jTable3.getColumnModel().getColumn(2).setResizable(false);
-            jTable3.getColumnModel().getColumn(3).setResizable(false);
-            jTable3.getColumnModel().getColumn(4).setResizable(false);
-            jTable3.getColumnModel().getColumn(5).setResizable(false);
-        }
-
+        labelLaporanTotalNilaiAset.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        labelLaporanTotalNilaiAset.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelLaporanTotalNilaiAset.setText("999");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel56.add(jScrollPane11, gridBagConstraints);
+        jPanel53.add(labelLaporanTotalNilaiAset, gridBagConstraints);
 
-        jLabel74.setText("Data mentah yang menampilkan kondisi detail per item bahan baku.");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanStokInventaris.add(jPanel53, gridBagConstraints);
+
+        jPanel54.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel54.setLayout(new java.awt.GridBagLayout());
+
+        jLabel46.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel46.setText("BAHAN PALING CEPAT HABIS");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel56.add(jLabel74, gridBagConstraints);
+        jPanel54.add(jLabel46, gridBagConstraints);
 
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 3;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        jPanel41.add(jPanel56, gridBagConstraints);
-
-        tabbedLaporan.addTab("Laporan Stok & Inventaris", jPanel41);
-
-        jPanel42.setLayout(new java.awt.GridBagLayout());
-
-        jPanel57.setBackground(new java.awt.Color(255, 0, 0));
-        jPanel57.setLayout(new java.awt.GridBagLayout());
-
-        jLabel75.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
-        jLabel75.setText("Laporan Pembelian & Restock Bahan");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel57.add(jLabel75, gridBagConstraints);
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel57.add(jDateChooser2, gridBagConstraints);
-
-        jComboBox4.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Semua Supplier", "Supplier Spesifik" }));
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel57.add(jComboBox4, gridBagConstraints);
-
-        jButton3.setText("Cetak PDF");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 2;
-        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel57.add(jButton3, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 0;
-        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel42.add(jPanel57, gridBagConstraints);
-
-        jPanel58.setBackground(new java.awt.Color(255, 255, 0));
-        jPanel58.setLayout(new java.awt.GridBagLayout());
-
-        jLabel76.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        jLabel76.setText("Total Pengeluaran");
-        jPanel58.add(jLabel76, new java.awt.GridBagConstraints());
-
+        labelLaporanBahanCepatHabis.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        labelLaporanBahanCepatHabis.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelLaporanBahanCepatHabis.setText("999");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel42.add(jPanel58, gridBagConstraints);
-
-        jPanel59.setBackground(new java.awt.Color(255, 255, 0));
-        jPanel59.setLayout(new java.awt.GridBagLayout());
-
-        jLabel77.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        jLabel77.setText("Frekuensi Restock");
-        jPanel59.add(jLabel77, new java.awt.GridBagConstraints());
+        jPanel54.add(labelLaporanBahanCepatHabis, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel42.add(jPanel59, gridBagConstraints);
+        LaporanStokInventaris.add(jPanel54, gridBagConstraints);
 
-        jPanel60.setBackground(new java.awt.Color(255, 255, 0));
-        jPanel60.setLayout(new java.awt.GridBagLayout());
+        jPanel7.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel7.setLayout(new java.awt.GridBagLayout());
 
-        jLabel78.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        jLabel78.setText("Supplier Teraktif");
-        jPanel60.add(jLabel78, new java.awt.GridBagConstraints());
-
+        jLabel68.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel68.setText("Tabel Inventaris Real-Time");
         gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel42.add(jPanel60, gridBagConstraints);
+        jPanel7.add(jLabel68, gridBagConstraints);
 
-        jPanel61.setBackground(new java.awt.Color(0, 255, 0));
-        jPanel61.setLayout(new java.awt.GridBagLayout());
-
-        jLabel79.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        jLabel79.setText("Bar Chart (JFreeChart)");
-        jPanel61.add(jLabel79, new java.awt.GridBagConstraints());
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 2;
-        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel42.add(jPanel61, gridBagConstraints);
-
-        jPanel62.setBackground(new java.awt.Color(0, 204, 204));
-        jPanel62.setLayout(new java.awt.GridBagLayout());
-
-        jTable9.setModel(new javax.swing.table.DefaultTableModel(
+        tableLaporanInventarisRealTime.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
                 {null, null, null, null, null},
                 {null, null, null, null, null},
@@ -3887,7 +4343,7 @@ public class DashboardFrame extends javax.swing.JFrame {
                 {null, null, null, null, null}
             },
             new String [] {
-                "ID Pembelian", "Tanggal", "Nama Supplier", "Total Bayar", "Admin/User"
+                "ID Bahan", "Nama Bahan", "Stok Saat Ini", "Satuan", "Status"
             }
         ) {
             boolean[] canEdit = new boolean [] {
@@ -3898,16 +4354,15 @@ public class DashboardFrame extends javax.swing.JFrame {
                 return canEdit [columnIndex];
             }
         });
-        jTable9.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
-        jTable9.getTableHeader().setResizingAllowed(false);
-        jTable9.getTableHeader().setReorderingAllowed(false);
-        jScrollPane12.setViewportView(jTable9);
-        if (jTable9.getColumnModel().getColumnCount() > 0) {
-            jTable9.getColumnModel().getColumn(0).setResizable(false);
-            jTable9.getColumnModel().getColumn(1).setResizable(false);
-            jTable9.getColumnModel().getColumn(2).setResizable(false);
-            jTable9.getColumnModel().getColumn(3).setResizable(false);
-            jTable9.getColumnModel().getColumn(4).setResizable(false);
+        tableLaporanInventarisRealTime.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tableLaporanInventarisRealTime.getTableHeader().setReorderingAllowed(false);
+        jScrollPane11.setViewportView(tableLaporanInventarisRealTime);
+        if (tableLaporanInventarisRealTime.getColumnModel().getColumnCount() > 0) {
+            tableLaporanInventarisRealTime.getColumnModel().getColumn(0).setResizable(false);
+            tableLaporanInventarisRealTime.getColumnModel().getColumn(1).setResizable(false);
+            tableLaporanInventarisRealTime.getColumnModel().getColumn(2).setResizable(false);
+            tableLaporanInventarisRealTime.getColumnModel().getColumn(3).setResizable(false);
+            tableLaporanInventarisRealTime.getColumnModel().getColumn(4).setResizable(false);
         }
 
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -3916,250 +4371,93 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel62.add(jScrollPane12, gridBagConstraints);
-
-        jLabel80.setText("Data mentah untuk kebutuhan audit dan pencocokan nota fisik dari supplier.");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel62.add(jLabel80, gridBagConstraints);
+        jPanel7.add(jScrollPane11, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 3;
-        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.gridwidth = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel42.add(jPanel62, gridBagConstraints);
+        LaporanStokInventaris.add(jPanel7, gridBagConstraints);
 
-        tabbedLaporan.addTab("Laporan Pembelian", jPanel42);
+        jPanel40.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel40.setLayout(new java.awt.GridBagLayout());
 
-        jPanel43.setLayout(new java.awt.GridBagLayout());
-
-        jPanel66.setBackground(new java.awt.Color(255, 51, 51));
-        jPanel66.setLayout(new java.awt.GridBagLayout());
-
-        jLabel81.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
-        jLabel81.setText("Analisis Performa Keuangan & Audit Sistem");
+        jLabel69.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel69.setText("Top 5 Stok Terendah");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel66.add(jLabel81, gridBagConstraints);
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel66.add(jMonthChooser1, gridBagConstraints);
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel66.add(jYearChooser1, gridBagConstraints);
-
-        jButton4.setText("Export PDF");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridx = 1;
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel66.add(jButton4, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel43.add(jPanel66, gridBagConstraints);
-
-        jPanel64.setBackground(new java.awt.Color(255, 255, 0));
-        jPanel64.setLayout(new java.awt.GridBagLayout());
-
-        jPanel70.setBackground(new java.awt.Color(51, 255, 0));
-        jPanel70.setLayout(new java.awt.GridBagLayout());
-
-        jLabel82.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabel82.setText("Laba Kotor (Gross Profit)");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel70.add(jLabel82, gridBagConstraints);
-
-        jLabel89.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
-        jLabel89.setHorizontalAlignment(javax.swing.SwingConstants.TRAILING);
-        jLabel89.setText("999");
-        jLabel89.setToolTipText("");
+        jPanel40.add(jLabel69, gridBagConstraints);
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel70.add(jLabel89, gridBagConstraints);
+        jPanel40.add(panelChartLaporan5StokRendah, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel64.add(jPanel70, gridBagConstraints);
+        LaporanStokInventaris.add(jPanel40, gridBagConstraints);
 
-        jPanel71.setBackground(new java.awt.Color(51, 255, 0));
-        jPanel71.setLayout(new java.awt.GridBagLayout());
+        jPanel41.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel41.setLayout(new java.awt.GridBagLayout());
 
-        jLabel83.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabel83.setText("Total Operasional");
+        jLabel70.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel70.setText("Komposisi Inventaris Persatuan");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel71.add(jLabel83, gridBagConstraints);
-
-        jLabel88.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
-        jLabel88.setHorizontalAlignment(javax.swing.SwingConstants.TRAILING);
-        jLabel88.setText("999");
-        jLabel88.setToolTipText("");
+        jPanel41.add(jLabel70, gridBagConstraints);
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel71.add(jLabel88, gridBagConstraints);
+        jPanel41.add(panelChartLaporanKomposisiSatuan, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel64.add(jPanel71, gridBagConstraints);
+        LaporanStokInventaris.add(jPanel41, gridBagConstraints);
 
-        jPanel72.setBackground(new java.awt.Color(51, 255, 0));
-        jPanel72.setLayout(new java.awt.GridBagLayout());
+        jPanel42.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel42.setLayout(new java.awt.GridBagLayout());
 
-        jLabel84.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabel84.setText("Laba Bersih (Net Profit)");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel72.add(jLabel84, gridBagConstraints);
-
-        jLabel87.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
-        jLabel87.setHorizontalAlignment(javax.swing.SwingConstants.TRAILING);
-        jLabel87.setText("999");
-        jLabel87.setToolTipText("");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel72.add(jLabel87, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel64.add(jPanel72, gridBagConstraints);
-
-        jPanel73.setBackground(new java.awt.Color(51, 255, 0));
-        jPanel73.setLayout(new java.awt.GridBagLayout());
-
-        jLabel85.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabel85.setText("Void Rate");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel73.add(jLabel85, gridBagConstraints);
-
-        jLabel86.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
-        jLabel86.setHorizontalAlignment(javax.swing.SwingConstants.TRAILING);
-        jLabel86.setText("999");
-        jLabel86.setToolTipText("");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel73.add(jLabel86, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel64.add(jPanel73, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        jPanel43.add(jPanel64, gridBagConstraints);
-
-        jPanel65.setBackground(new java.awt.Color(51, 255, 0));
-        jPanel65.setLayout(new java.awt.GridBagLayout());
-
-        jPanel67.setBackground(new java.awt.Color(0, 204, 204));
-        jPanel67.setLayout(new java.awt.GridBagLayout());
-
-        jLabel90.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabel90.setText("Bar Chart (Revenue vs Expense)");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel67.add(jLabel90, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel65.add(jPanel67, gridBagConstraints);
-
-        jPanel68.setBackground(new java.awt.Color(0, 204, 204));
-        jPanel68.setLayout(new java.awt.GridBagLayout());
-
-        jLabel91.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabel91.setText("Pie Chart (Expense Breakdown)");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel68.add(jLabel91, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel65.add(jPanel68, gridBagConstraints);
-
+        jLabel71.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel71.setText("Riwayat Stok Masuk");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel43.add(jPanel65, gridBagConstraints);
+        jPanel42.add(jLabel71, gridBagConstraints);
 
-        jPanel63.setBackground(new java.awt.Color(0, 204, 204));
-        jPanel63.setLayout(new java.awt.GridBagLayout());
+        jLabel72.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel72.setText("Riwayat Stok Keluar");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel42.add(jLabel72, gridBagConstraints);
 
-        jTable10.setModel(new javax.swing.table.DefaultTableModel(
+        tableRiwayatStokMasuk.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
                 {null, null, null, null},
                 {null, null, null, null},
@@ -4167,34 +4465,26 @@ public class DashboardFrame extends javax.swing.JFrame {
                 {null, null, null, null}
             },
             new String [] {
-                "Timestamp", "User", "Aksi", "Keterangan"
+                "Tanggal", "Supplier", "Jumlah", "Harga/takaran"
             }
         ) {
             boolean[] canEdit = new boolean [] {
-                false, true, true, false
+                false, false, false, false
             };
 
             public boolean isCellEditable(int rowIndex, int columnIndex) {
                 return canEdit [columnIndex];
             }
         });
-        jTable10.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
-        jTable10.getTableHeader().setResizingAllowed(false);
-        jTable10.getTableHeader().setReorderingAllowed(false);
-        jScrollPane13.setViewportView(jTable10);
-        if (jTable10.getColumnModel().getColumnCount() > 0) {
-            jTable10.getColumnModel().getColumn(0).setResizable(false);
-            jTable10.getColumnModel().getColumn(1).setResizable(false);
-            jTable10.getColumnModel().getColumn(2).setResizable(false);
-            jTable10.getColumnModel().getColumn(3).setResizable(false);
+        tableRiwayatStokMasuk.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tableRiwayatStokMasuk.getTableHeader().setReorderingAllowed(false);
+        jScrollPane15.setViewportView(tableRiwayatStokMasuk);
+        if (tableRiwayatStokMasuk.getColumnModel().getColumnCount() > 0) {
+            tableRiwayatStokMasuk.getColumnModel().getColumn(0).setResizable(false);
+            tableRiwayatStokMasuk.getColumnModel().getColumn(1).setResizable(false);
+            tableRiwayatStokMasuk.getColumnModel().getColumn(2).setResizable(false);
+            tableRiwayatStokMasuk.getColumnModel().getColumn(3).setResizable(false);
         }
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel63.add(jScrollPane13, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 3;
@@ -4202,9 +4492,765 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel43.add(jPanel63, gridBagConstraints);
+        jPanel42.add(jScrollPane15, gridBagConstraints);
 
-        tabbedLaporan.addTab("Analisis Keuangan & Audit", jPanel43);
+        tableRiwayatStokKeluar.setModel(new javax.swing.table.DefaultTableModel(
+            new Object [][] {
+                {null, null, null, null},
+                {null, null, null, null},
+                {null, null, null, null},
+                {null, null, null, null}
+            },
+            new String [] {
+                "Tanggal", "ID Transaksi", "Jumlah Digunakan", "Status"
+            }
+        ) {
+            boolean[] canEdit = new boolean [] {
+                false, false, false, false
+            };
+
+            public boolean isCellEditable(int rowIndex, int columnIndex) {
+                return canEdit [columnIndex];
+            }
+        });
+        tableRiwayatStokKeluar.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tableRiwayatStokKeluar.getTableHeader().setReorderingAllowed(false);
+        jScrollPane16.setViewportView(tableRiwayatStokKeluar);
+        if (tableRiwayatStokKeluar.getColumnModel().getColumnCount() > 0) {
+            tableRiwayatStokKeluar.getColumnModel().getColumn(0).setResizable(false);
+            tableRiwayatStokKeluar.getColumnModel().getColumn(1).setResizable(false);
+            tableRiwayatStokKeluar.getColumnModel().getColumn(2).setResizable(false);
+            tableRiwayatStokKeluar.getColumnModel().getColumn(3).setResizable(false);
+        }
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel42.add(jScrollPane16, gridBagConstraints);
+
+        jLabel73.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel73.setText("Detail Pergerakan Stok");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel42.add(jLabel73, gridBagConstraints);
+
+        tableDetailPergerakanStok.setModel(new javax.swing.table.DefaultTableModel(
+            new Object [][] {
+                {null, null},
+                {null, null},
+                {null, null},
+                {null, null}
+            },
+            new String [] {
+                "ID BAHAN", "NAMA BAHAN"
+            }
+        ) {
+            boolean[] canEdit = new boolean [] {
+                false, false
+            };
+
+            public boolean isCellEditable(int rowIndex, int columnIndex) {
+                return canEdit [columnIndex];
+            }
+        });
+        tableDetailPergerakanStok.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tableDetailPergerakanStok.getTableHeader().setReorderingAllowed(false);
+        jScrollPane18.setViewportView(tableDetailPergerakanStok);
+        if (tableDetailPergerakanStok.getColumnModel().getColumnCount() > 0) {
+            tableDetailPergerakanStok.getColumnModel().getColumn(0).setResizable(false);
+            tableDetailPergerakanStok.getColumnModel().getColumn(1).setResizable(false);
+        }
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel42.add(jScrollPane18, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanStokInventaris.add(jPanel42, gridBagConstraints);
+
+        jLabel67.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
+        jLabel67.setText("Inventori & Stok Report Dashboard");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanStokInventaris.add(jLabel67, gridBagConstraints);
+
+        tabbedLaporan.addTab("Laporan Stok & Inventaris", LaporanStokInventaris);
+
+        LaporanPembelian.setLayout(new java.awt.GridBagLayout());
+
+        jPanel48.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel48.setLayout(new java.awt.GridBagLayout());
+
+        jLabel44.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel44.setText("Total Pengeluaran (Bulan Ini)");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel48.add(jLabel44, gridBagConstraints);
+
+        labelTotalPengeluaranBulanIni.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        labelTotalPengeluaranBulanIni.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelTotalPengeluaranBulanIni.setText("999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel48.add(labelTotalPengeluaranBulanIni, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPembelian.add(jPanel48, gridBagConstraints);
+
+        jPanel49.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel49.setLayout(new java.awt.GridBagLayout());
+
+        jLabel66.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel66.setText("Total Transaksi Restok");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel49.add(jLabel66, gridBagConstraints);
+
+        labelTotalTransaksiRestok.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        labelTotalTransaksiRestok.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelTotalTransaksiRestok.setText("999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel49.add(labelTotalTransaksiRestok, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPembelian.add(jPanel49, gridBagConstraints);
+
+        jPanel50.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel50.setLayout(new java.awt.GridBagLayout());
+
+        jLabel74.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel74.setText("Supplier Utama");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel50.add(jLabel74, gridBagConstraints);
+
+        labelSupplierUtama.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        labelSupplierUtama.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelSupplierUtama.setText("999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel50.add(labelSupplierUtama, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPembelian.add(jPanel50, gridBagConstraints);
+
+        jPanel51.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel51.setLayout(new java.awt.GridBagLayout());
+
+        jLabel75.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel75.setText("Bahan Paling Banyak Dibeli");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel51.add(jLabel75, gridBagConstraints);
+
+        labelBahanPalingBanyakDibeli.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        labelBahanPalingBanyakDibeli.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelBahanPalingBanyakDibeli.setText("999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel51.add(labelBahanPalingBanyakDibeli, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPembelian.add(jPanel51, gridBagConstraints);
+
+        jLabel13.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        jLabel13.setText("Laporan Pembelian & Restok");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPembelian.add(jLabel13, gridBagConstraints);
+
+        jLabel19.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        jLabel19.setText("Visualisasi Grafik");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPembelian.add(jLabel19, gridBagConstraints);
+
+        jPanel55.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel55.setLayout(new java.awt.GridBagLayout());
+
+        jLabel76.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel76.setText("Tren Pengeluaran");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel55.add(jLabel76, gridBagConstraints);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel55.add(panelChartTrenPengeluaran, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPembelian.add(jPanel55, gridBagConstraints);
+
+        jPanel56.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel56.setLayout(new java.awt.GridBagLayout());
+
+        jLabel77.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel77.setText("Pengeluaran per Supplier");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel56.add(jLabel77, gridBagConstraints);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel56.add(panelChartPengeluaranPersupplier, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPembelian.add(jPanel56, gridBagConstraints);
+
+        jPanel57.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel57.setLayout(new java.awt.GridBagLayout());
+
+        jLabel78.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel78.setText("Log Pembelian");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel57.add(jLabel78, gridBagConstraints);
+
+        tableLogPembelian.setModel(new javax.swing.table.DefaultTableModel(
+            new Object [][] {
+                {null, null, null, null, null},
+                {null, null, null, null, null},
+                {null, null, null, null, null},
+                {null, null, null, null, null}
+            },
+            new String [] {
+                "ID PEMBELIAN", "NAMA USER", "NAMA SUPPLIER", "TANGGAL PEMBELIAN", "TOTAL BELI"
+            }
+        ) {
+            boolean[] canEdit = new boolean [] {
+                false, false, false, false, false
+            };
+
+            public boolean isCellEditable(int rowIndex, int columnIndex) {
+                return canEdit [columnIndex];
+            }
+        });
+        tableLogPembelian.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tableLogPembelian.getTableHeader().setResizingAllowed(false);
+        tableLogPembelian.getTableHeader().setReorderingAllowed(false);
+        tableLogPembelian.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseClicked(java.awt.event.MouseEvent evt) {
+                tableLogPembelianMouseClicked(evt);
+            }
+        });
+        jScrollPane12.setViewportView(tableLogPembelian);
+        if (tableLogPembelian.getColumnModel().getColumnCount() > 0) {
+            tableLogPembelian.getColumnModel().getColumn(0).setResizable(false);
+            tableLogPembelian.getColumnModel().getColumn(1).setResizable(false);
+            tableLogPembelian.getColumnModel().getColumn(2).setResizable(false);
+            tableLogPembelian.getColumnModel().getColumn(3).setResizable(false);
+            tableLogPembelian.getColumnModel().getColumn(4).setResizable(false);
+        }
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel57.add(jScrollPane12, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 4;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPembelian.add(jPanel57, gridBagConstraints);
+
+        jPanel58.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel58.setLayout(new java.awt.GridBagLayout());
+
+        jLabel79.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel79.setText("Detail Item Pembelian");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel58.add(jLabel79, gridBagConstraints);
+
+        tableDetailItemPembelian.setModel(new javax.swing.table.DefaultTableModel(
+            new Object [][] {
+                {null, null, null, null, null, null},
+                {null, null, null, null, null, null},
+                {null, null, null, null, null, null},
+                {null, null, null, null, null, null}
+            },
+            new String [] {
+                "ID DETAIL PEMBELIAN", "ID PEMBELIAN", "NAMA BAHAN", "JUMLAH", "HARGA BELI", "SUBTOTAL"
+            }
+        ) {
+            boolean[] canEdit = new boolean [] {
+                false, false, false, false, false, false
+            };
+
+            public boolean isCellEditable(int rowIndex, int columnIndex) {
+                return canEdit [columnIndex];
+            }
+        });
+        tableDetailItemPembelian.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tableDetailItemPembelian.getTableHeader().setResizingAllowed(false);
+        tableDetailItemPembelian.getTableHeader().setReorderingAllowed(false);
+        jScrollPane17.setViewportView(tableDetailItemPembelian);
+        if (tableDetailItemPembelian.getColumnModel().getColumnCount() > 0) {
+            tableDetailItemPembelian.getColumnModel().getColumn(0).setResizable(false);
+            tableDetailItemPembelian.getColumnModel().getColumn(1).setResizable(false);
+            tableDetailItemPembelian.getColumnModel().getColumn(2).setResizable(false);
+            tableDetailItemPembelian.getColumnModel().getColumn(3).setResizable(false);
+            tableDetailItemPembelian.getColumnModel().getColumn(4).setResizable(false);
+            tableDetailItemPembelian.getColumnModel().getColumn(5).setResizable(false);
+        }
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel58.add(jScrollPane17, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 4;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPembelian.add(jPanel58, gridBagConstraints);
+
+        tabbedLaporan.addTab("Laporan Pembelian", LaporanPembelian);
+
+        AnalisisKeuangan.setLayout(new java.awt.GridBagLayout());
+
+        jLabel80.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        jLabel80.setText("Financial Audit & Cash Flow Dashboard");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        AnalisisKeuangan.add(jLabel80, gridBagConstraints);
+
+        jPanel59.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel59.setLayout(new java.awt.GridBagLayout());
+
+        jLabel81.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel81.setText("Total Omzet (Revenue)");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel59.add(jLabel81, gridBagConstraints);
+
+        labelTotalOmzetRevenue.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        labelTotalOmzetRevenue.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelTotalOmzetRevenue.setText("999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel59.add(labelTotalOmzetRevenue, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        AnalisisKeuangan.add(jPanel59, gridBagConstraints);
+
+        jPanel60.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel60.setLayout(new java.awt.GridBagLayout());
+
+        jLabel83.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel83.setText("Total Pengeluaran (Expense)");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel60.add(jLabel83, gridBagConstraints);
+
+        labelTotalPengeluaranExpense.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        labelTotalPengeluaranExpense.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelTotalPengeluaranExpense.setText("999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel60.add(labelTotalPengeluaranExpense, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        AnalisisKeuangan.add(jPanel60, gridBagConstraints);
+
+        jPanel61.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel61.setLayout(new java.awt.GridBagLayout());
+
+        jLabel85.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel85.setText("Laba Kotor (Gross Profit)");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel61.add(jLabel85, gridBagConstraints);
+
+        labelLabaKotorGrossProfit.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        labelLabaKotorGrossProfit.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelLabaKotorGrossProfit.setText("999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel61.add(labelLabaKotorGrossProfit, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        AnalisisKeuangan.add(jPanel61, gridBagConstraints);
+
+        jPanel62.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel62.setLayout(new java.awt.GridBagLayout());
+
+        jLabel87.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel87.setText("Margin Keuntungan (%)");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel62.add(jLabel87, gridBagConstraints);
+
+        panelChartMarginKeuntungan.setBackground(new java.awt.Color(255, 0, 0));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel62.add(panelChartMarginKeuntungan, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        AnalisisKeuangan.add(jPanel62, gridBagConstraints);
+
+        jPanel63.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel63.setLayout(new java.awt.GridBagLayout());
+
+        jLabel89.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel89.setText("Income vs Expense (Harian)");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel63.add(jLabel89, gridBagConstraints);
+
+        panelChartIncomeVsExpense.setBackground(new java.awt.Color(255, 0, 0));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel63.add(panelChartIncomeVsExpense, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        AnalisisKeuangan.add(jPanel63, gridBagConstraints);
+
+        jPanel64.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel64.setLayout(new java.awt.GridBagLayout());
+
+        jLabel90.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel90.setText("Analisis HPP & Profitabilitas Menu");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel64.add(jLabel90, gridBagConstraints);
+
+        tableAnalisisHPPandProfitabilitas.setModel(new javax.swing.table.DefaultTableModel(
+            new Object [][] {
+                {null, null, null, null},
+                {null, null, null, null},
+                {null, null, null, null},
+                {null, null, null, null}
+            },
+            new String [] {
+                "Nama Menu", "Estimasi HPP", "Harga", "Profit Margin (%)"
+            }
+        ) {
+            boolean[] canEdit = new boolean [] {
+                false, false, false, false
+            };
+
+            public boolean isCellEditable(int rowIndex, int columnIndex) {
+                return canEdit [columnIndex];
+            }
+        });
+        tableAnalisisHPPandProfitabilitas.getTableHeader().setResizingAllowed(false);
+        tableAnalisisHPPandProfitabilitas.getTableHeader().setReorderingAllowed(false);
+        jScrollPane13.setViewportView(tableAnalisisHPPandProfitabilitas);
+        if (tableAnalisisHPPandProfitabilitas.getColumnModel().getColumnCount() > 0) {
+            tableAnalisisHPPandProfitabilitas.getColumnModel().getColumn(0).setResizable(false);
+            tableAnalisisHPPandProfitabilitas.getColumnModel().getColumn(1).setResizable(false);
+            tableAnalisisHPPandProfitabilitas.getColumnModel().getColumn(2).setResizable(false);
+            tableAnalisisHPPandProfitabilitas.getColumnModel().getColumn(3).setResizable(false);
+        }
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel64.add(jScrollPane13, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        AnalisisKeuangan.add(jPanel64, gridBagConstraints);
+
+        jPanel65.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel65.setLayout(new java.awt.GridBagLayout());
+
+        jLabel91.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel91.setText("Buku Kas Terpadu (General Ledger)");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel65.add(jLabel91, gridBagConstraints);
+
+        tableBukuKasTerpadu.setModel(new javax.swing.table.DefaultTableModel(
+            new Object [][] {
+                {null, null, null, null, null},
+                {null, null, null, null, null},
+                {null, null, null, null, null},
+                {null, null, null, null, null}
+            },
+            new String [] {
+                "Tanggal", "Tipe", "Referensi ID", "Deskripsi", "Jumlah"
+            }
+        ) {
+            boolean[] canEdit = new boolean [] {
+                false, false, false, false, false
+            };
+
+            public boolean isCellEditable(int rowIndex, int columnIndex) {
+                return canEdit [columnIndex];
+            }
+        });
+        tableBukuKasTerpadu.getTableHeader().setResizingAllowed(false);
+        tableBukuKasTerpadu.getTableHeader().setReorderingAllowed(false);
+        jScrollPane19.setViewportView(tableBukuKasTerpadu);
+        if (tableBukuKasTerpadu.getColumnModel().getColumnCount() > 0) {
+            tableBukuKasTerpadu.getColumnModel().getColumn(0).setResizable(false);
+            tableBukuKasTerpadu.getColumnModel().getColumn(1).setResizable(false);
+            tableBukuKasTerpadu.getColumnModel().getColumn(2).setResizable(false);
+            tableBukuKasTerpadu.getColumnModel().getColumn(3).setResizable(false);
+            tableBukuKasTerpadu.getColumnModel().getColumn(4).setResizable(false);
+        }
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel65.add(jScrollPane19, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        AnalisisKeuangan.add(jPanel65, gridBagConstraints);
+
+        jPanel66.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        jPanel66.setLayout(new java.awt.GridBagLayout());
+
+        jLabel95.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel95.setText("Jejak Akuntabilitas Staff");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel66.add(jLabel95, gridBagConstraints);
+
+        chartPenjualanKasirBulanIni.setBackground(new java.awt.Color(255, 0, 0));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel66.add(chartPenjualanKasirBulanIni, gridBagConstraints);
+
+        panelChartMetodePembayaranTren.setBackground(new java.awt.Color(255, 0, 0));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel66.add(panelChartMetodePembayaranTren, gridBagConstraints);
+
+        jLabel96.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel96.setText("Penjualan per Kasir (Bulan Ini)");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel66.add(jLabel96, gridBagConstraints);
+
+        jLabel97.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel97.setText("Metode Pemayaran");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel66.add(jLabel97, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        AnalisisKeuangan.add(jPanel66, gridBagConstraints);
+
+        tabbedLaporan.addTab("Analisis Keuangan & Audit", AnalisisKeuangan);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -4358,57 +5404,83 @@ public class DashboardFrame extends javax.swing.JFrame {
             {
                 System.out.println("[DEBUG] Tab index: " + tabIndex + " - Kasir (Sales)");
 
-                /* Query menggunakan relasi antara tabel 'menu', 'resep', dan 'bahan'.
-                Status ditentukan 'Habis' jika ada salah satu bahan di tabel 'resep' 
-                yang stoknya di tabel 'bahan' lebih kecil dari takaran kebutuhan.
-                */
-                String queryMenu = "SELECT m.id_menu, m.nama_menu, m.harga, " +
-                                "CASE " +
-                                "  WHEN EXISTS ( " +
-                                "    SELECT 1 FROM resep r " +
-                                "    JOIN bahan b ON r.id_bahan = b.id_bahan " +
-                                "    WHERE r.id_menu = m.id_menu AND b.stok < r.takaran " +
-                                "  ) THEN 'Habis' " +
-                                "  ELSE 'Tersedia' " +
-                                "END AS status_realtime " +
-                                "FROM menu m";
-
-                try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection(); 
-                    PreparedStatement ps = conn.prepareStatement(queryMenu);
-                    ResultSet rs = ps.executeQuery())
+                // 1. Logika Independen: Pemuatan comboKategoriMenu (Filter Kategori)
                 {
-                    DefaultTableModel modelMenu = (DefaultTableModel) tablePilihMenu.getModel();
-                    modelMenu.setRowCount(0);
+                    comboKategoriMenu.removeAllItems();
+                    comboKategoriMenu.addItem("-- Semua Kategori --");
 
-                    while (rs.next())
+                    String sqlCombo = "SELECT nama_kategori FROM kategori_menu ORDER BY nama_kategori ASC";
+
+                    try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection();
+                        PreparedStatement ps = conn.prepareStatement(sqlCombo);
+                        ResultSet rs = ps.executeQuery())
                     {
-                        // Mengambil data sesuai nama kolom di database nasgorkatsu
-                        String idMenu = rs.getString("id_menu"); //
-                        String namaMenu = rs.getString("nama_menu"); //
-                        String hargaMenu = CurrencyHelper.formatRupiah(rs.getDouble("harga")); //
-                        String statusMenu = rs.getString("status_realtime");
-
-                        // Menambahkan data ke Grid/Table
-                        modelMenu.addRow(new Object[] 
+                        while (rs.next())
                         {
-                            idMenu,
-                            namaMenu,
-                            hargaMenu,
-                            statusMenu
-                        });
+                            comboKategoriMenu.addItem(rs.getString("nama_kategori"));
+                        }
+                    }
+                    catch (SQLException e)
+                    {
+                        System.err.println("[Database Error] Gagal memuat comboKategoriMenu: " + e.getMessage());
                     }
                 }
-                catch (SQLException e)
-                {
-                    JOptionPane.showMessageDialog(this, 
-                        "Kesalahan Database: " + e.getMessage(), 
-                        "Error", 
-                        JOptionPane.ERROR_MESSAGE);
-                }
-                
 
-                DefaultTableModel modelMenu = (DefaultTableModel) tableProsesOrderan.getModel();
-                modelMenu.setRowCount(0); // Clear existing data
+                // 2. Logika Independen: Pemuatan tablePilihMenu (Katalog Menu & Status Real-time)
+                {
+                    /* Query dioptimasi dengan JOIN kategori_menu dan subquery EXISTS.
+                    Status ditentukan 'Habis' secara dinamis jika salah satu bahan baku 
+                    pada tabel 'resep' tidak mencukupi stoknya di tabel 'bahan'. */
+                    String queryMenu = "SELECT m.id_menu, k.nama_kategori, m.nama_menu, m.harga, " +
+                                    "CASE " +
+                                    "  WHEN EXISTS ( " +
+                                    "    SELECT 1 FROM resep r " +
+                                    "    JOIN bahan b ON r.id_bahan = b.id_bahan " +
+                                    "    WHERE r.id_menu = m.id_menu AND b.stok < r.takaran " +
+                                    "  ) THEN 'Habis' " +
+                                    "  ELSE 'Tersedia' " +
+                                    "END AS status_realtime " +
+                                    "FROM menu m " +
+                                    "JOIN kategori_menu k ON m.id_kategori = k.id_kategori";
+
+                    try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection(); 
+                        PreparedStatement ps = conn.prepareStatement(queryMenu);
+                        ResultSet rs = ps.executeQuery())
+                    {
+                        DefaultTableModel modelPilih = (DefaultTableModel) tablePilihMenu.getModel();
+                        modelPilih.setRowCount(0);
+
+                        while (rs.next())
+                        {
+                            String idMenu = rs.getString("id_menu");
+                            String namaKategori = rs.getString("nama_kategori");
+                            String namaMenu = rs.getString("nama_menu");
+                            String hargaMenu = CurrencyHelper.formatRupiah(rs.getDouble("harga"));
+                            String statusMenu = rs.getString("status_realtime");
+
+                            modelPilih.addRow(new Object[] 
+                            {
+                                idMenu,
+                                namaKategori,
+                                namaMenu,
+                                hargaMenu,
+                                statusMenu
+                            });
+                        }
+                    }
+                    catch (SQLException e)
+                    {
+                        System.err.println("[Database Error] Gagal memuat tablePilihMenu: " + e.getMessage());
+                        JOptionPane.showMessageDialog(this, "Kesalahan Database: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+
+                // 3. Logika Independen: Reset tableProsesOrderan (Keranjang Belanja)
+                {
+                    DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
+                    modelOrder.setRowCount(0);
+                }
+
                 break;
             }
             case 1: // Transaksi Kasir & Restock
@@ -4421,164 +5493,218 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
     }//GEN-LAST:event_tabbedTransaksiStateChanged
 
-    private void buttonPilihMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonPilihMenuActionPerformed
-        // TODO add your handling code here:
-
+    private void buttonPilihMenuActionPerformed(java.awt.event.ActionEvent evt) 
+    {
+        // 1. Validasi Seleksi Baris pada Katalog Menu
         int selectedRow = tablePilihMenu.getSelectedRow();
-        if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Pilih menu yang ingin ditambahkan ke order.", "Peringatan", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        String namaMenu = tablePilihMenu.getValueAt(selectedRow, 1).toString();
-        String statusMenu = tablePilihMenu.getValueAt(selectedRow, 3).toString();
         
-        if(statusMenu.equals("Habis"))
+        if (selectedRow == -1) 
         {
-            JOptionPane.showMessageDialog(this, "Menu " + namaMenu + " tidak tersedia karena stok bahan habis. Silakan pilih menu lain.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, 
+                "Pilih menu yang ingin ditambahkan ke order.", 
+                "Peringatan", 
+                JOptionPane.WARNING_MESSAGE);
             return;
         }
-        
-        DefaultTableModel modelProsesOrderan = (DefaultTableModel) tableProsesOrderan.getModel();
 
-        // Cek apakah menu sudah ada di tabel proses orderan
-        for (int i = 0; i < modelProsesOrderan.getRowCount(); i++) {
-            if (namaMenu.equals(modelProsesOrderan.getValueAt(i, 0).toString())) {
-                JOptionPane.showMessageDialog(this, "Menu sudah ada di proses orderan. Silakan tambahkan jumlah di proses orderan.", "Peringatan", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
+        // 2. Ekstraksi Data dari View Katalog
+        String idMenu = tablePilihMenu.getValueAt(selectedRow, 0).toString();
+        String namaMenu = tablePilihMenu.getValueAt(selectedRow, 2).toString();
+        String hargaMenuStr = tablePilihMenu.getValueAt(selectedRow, 3).toString();
+        String statusMenu = tablePilihMenu.getValueAt(selectedRow, 4).toString();
+
+        // 3. Validasi Ketersediaan Stok (Business Logic)
+        if (statusMenu.equalsIgnoreCase("Habis"))
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Menu " + namaMenu + " tidak tersedia karena stok bahan habis.", 
+                "Peringatan", 
+                JOptionPane.WARNING_MESSAGE);
+            return;
         }
 
-        String hargaMenu = tablePilihMenu.getValueAt(selectedRow, 2).toString();
-        int jumlahMenu = 1; // Default jumlah
-
-        // Masukkan ke tabel proses orderan
-        modelProsesOrderan.addRow(new Object[]{
-            namaMenu,
-            hargaMenu,
-            jumlahMenu,
-            hargaMenu // Total harga awal (harga menu * jumlah)
-        });
+        // 4. Implementasi Delegasi OOP (Kasir -> Pesanan)
+        // Menggunakan Kasir sebagai Controller untuk mendapatkan session Pesanan
+        KasirController kasir = new KasirController();
+        Pesanan pesanan = kasir.inputPesanan(); // Sesuai UML: Kasir menghasilkan Pesanan
         
-        // Update total pembayaran di inputProsesTotalPembayaran
-        double totalPembayaran = CurrencyHelper.parseRupiah(inputProsesTotalPembayaran.getText());
-        totalPembayaran += CurrencyHelper.parseRupiah(hargaMenu) * jumlahMenu;
+        DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
+        double hargaSatuan = CurrencyHelper.parseRupiah(hargaMenuStr);
+
+        /* Memanggil inputPesanan pada model Pesanan.
+        Fungsi ini secara otomatis akan:
+        - Cek duplikasi: jika ID sudah ada, panggil tambahItem().
+        - Jika belum ada: lakukan model.addRow() (Insert ke tabel proses).
+        */
+        pesanan.inputPesanan(modelOrder, idMenu, namaMenu, hargaSatuan);
+
+        // 5. Update Total Pembayaran Menggunakan Logika Model
+        double totalPembayaran = pesanan.hitungTotal(modelOrder);
         inputProsesTotalPembayaran.setText(CurrencyHelper.formatRupiah(totalPembayaran));
 
-        double uangTunaiDiterima = CurrencyHelper.parseRupiah(inputUangTunaiDiterima.getText());
-        double kembalian = uangTunaiDiterima - totalPembayaran;
-        inputProsesKembalian.setText(CurrencyHelper.formatRupiah(kembalian));
-    }//GEN-LAST:event_buttonPilihMenuActionPerformed
+        // 6. Sinkronisasi UI Kembalian Secara Real-time
+        try
+        {
+            String uangTunaiStr = inputUangTunaiDiterima.getText().trim();
+            double uangTunaiDiterima = uangTunaiStr.isEmpty() ? 0 : CurrencyHelper.parseRupiah(uangTunaiStr);
+            double kembalian = uangTunaiDiterima - totalPembayaran;
+            
+            inputProsesKembalian.setText(CurrencyHelper.formatRupiah(kembalian));
+            
+            if (uangTunaiDiterima >= totalPembayaran)
+            {
+                inputProsesKembalian.setForeground(new Color(0, 153, 51)); // Hijau
+            }
+            else
+            {
+                inputProsesKembalian.setForeground(new Color(255, 0, 0)); // Merah
+            }
+        }
+        catch (Exception e)
+        {
+            inputProsesKembalian.setText("Rp 0");
+        }
+    }
 
-    private void buttonProsesKurangiJumlahActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonProsesKurangiJumlahActionPerformed
-        // TODO add your handling code here:
+    private void buttonProsesKurangiJumlahActionPerformed(java.awt.event.ActionEvent evt) 
+    {
+        DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
+        int selectedRow = tableProsesOrderan.getSelectedRow();
 
-        int rowCount = tableProsesOrderan.getRowCount(); // Cek apakah ada menu di proses orderan
-        int selectedRow = tableProsesOrderan.getSelectedRow(); // Cek apakah ada menu yang dipilih untuk ditambahkan jumlahnya
-
-        if (rowCount == 0) {
-            JOptionPane.showMessageDialog(this, "Tidak ada menu di proses orderan. Silakan pilih menu terlebih dahulu.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+        // 1. Validasi Seleksi
+        if (modelOrder.getRowCount() == 0) 
+        {
+            JOptionPane.showMessageDialog(this, "Tidak ada menu di proses orderan.", "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        
         if (selectedRow == -1)
         {
             JOptionPane.showMessageDialog(this, "Pilih menu yang ingin dikurangi jumlahnya.", "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        int jumlahMenu = Integer.parseInt(tableProsesOrderan.getValueAt(selectedRow, 2).toString());
-        //Jumlah 0 delete saja
-        if (jumlahMenu == 1) {
-            int result = JOptionPane.showConfirmDialog(this, "Jumlah menu akan menjadi 0. Apakah Anda ingin menghapus menu ini dari order?", "Konfirmasi Hapus Menu", JOptionPane.YES_NO_OPTION);
-            if (result == JOptionPane.YES_OPTION) {
+        // 2. Inisialisasi Model & Controller
+        KasirController kasir = new KasirController();
+        Pesanan pesanan = kasir.inputPesanan();
 
-                // Update total pembayaran sebelum menghapus menu dari tabel
-                double hargaMenu = CurrencyHelper.parseRupiah(tableProsesOrderan.getValueAt(selectedRow, 1).toString());
-                double totalPembayaran = CurrencyHelper.parseRupiah(inputProsesTotalPembayaran.getText());
-                totalPembayaran -= hargaMenu; // Kurangi total pembayaran dengan harga menu yang dihapus
-                inputProsesTotalPembayaran.setText(CurrencyHelper.formatRupiah(totalPembayaran));
-
-                double uangTunaiDiterima = CurrencyHelper.parseRupiah(inputUangTunaiDiterima.getText());
-                double kembalian = uangTunaiDiterima - totalPembayaran;
-                inputProsesKembalian.setText(CurrencyHelper.formatRupiah(kembalian));
-
-                DefaultTableModel modelProsesOrderan = (DefaultTableModel) tableProsesOrderan.getModel();
-                modelProsesOrderan.removeRow(selectedRow);
-
-                //Jika slot terakhir ubah inputproseskembalian
-                if (modelProsesOrderan.getRowCount() == 0)
-                {
-                    inputUangTunaiDiterima.setText(CurrencyHelper.formatRupiah(0.0));
-                    inputProsesKembalian.setText(CurrencyHelper.formatRupiah(0.0));
-                }
+        // 3. Eksekusi Logika Kurangi Item
+        // Method kurangiItem mengembalikan 'true' jika Qty = 1 (sinyal hapus)
+        if (pesanan.kurangiItem(modelOrder, selectedRow))
+        {
+            int result = JOptionPane.showConfirmDialog(this, 
+                "Jumlah menu akan menjadi 0. Hapus menu ini dari order?", 
+                "Konfirmasi Hapus", 
+                JOptionPane.YES_NO_OPTION);
+                
+            if (result == JOptionPane.YES_OPTION) 
+            {
+                pesanan.hapusItem(modelOrder, selectedRow);
             }
         }
-        else {
-            jumlahMenu--;
 
-            tableProsesOrderan.setValueAt(jumlahMenu, selectedRow, 2); // Update jumlah di kolom 2 (Jumlah)
+        // 4. Update UI (Total & Kembalian)
+        // Hitung ulang total dari model
+        double total = pesanan.hitungTotal(modelOrder);
+        inputProsesTotalPembayaran.setText(CurrencyHelper.formatRupiah(total));
 
-            // 1. Ambil harga satuan menggunakan helper (Otomatis menangani Rp, titik, dan koma)
-            double hargaMenu = CurrencyHelper.parseRupiah(tableProsesOrderan.getValueAt(selectedRow, 1).toString());
+        // Sinkronisasi Kembalian
+        try
+        {
+            String uangTunaiStr = inputUangTunaiDiterima.getText().trim();
+            double uangDiterima = uangTunaiStr.isEmpty() ? 0 : CurrencyHelper.parseRupiah(uangTunaiStr);
+            double kembalian = uangDiterima - total;
 
-            // 2. Update variabel totalPembayaran global (Logika pengurangan 1 porsi)
-            double totalPembayaran = CurrencyHelper.parseRupiah(inputProsesTotalPembayaran.getText());
-            totalPembayaran -= hargaMenu;
-            inputProsesTotalPembayaran.setText(CurrencyHelper.formatRupiah(totalPembayaran));
+            // Reset jika keranjang kosong
+            if (modelOrder.getRowCount() == 0)
+            {
+                inputProsesTotalPembayaran.setText("Rp 0");
+                inputProsesKembalian.setText("Rp 0");
+                inputProsesKembalian.setForeground(Color.BLACK);
+                return;
+            }
 
-            // 3. Hitung subtotal baru berdasarkan jumlahMenu yang telah di-update
-            double subTotal = hargaMenu * jumlahMenu;
-
-            // 4. Update tampilan subtotal di kolom 3 menggunakan formatRupiah
-            tableProsesOrderan.setValueAt(CurrencyHelper.formatRupiah(subTotal), selectedRow, 3);
-            
-            // Update kembalian setelah mengurangi jumlah menu
-            double uangTunaiDiterima = CurrencyHelper.parseRupiah(inputUangTunaiDiterima.getText());
-            double kembalian = uangTunaiDiterima - totalPembayaran;
             inputProsesKembalian.setText(CurrencyHelper.formatRupiah(kembalian));
-
+            
+            // Feedback Warna
+            if (uangDiterima >= total)
+            {
+                inputProsesKembalian.setForeground(new Color(0, 153, 51)); // Hijau
+            }
+            else
+            {
+                inputProsesKembalian.setForeground(new Color(255, 0, 0)); // Merah
+            }
         }
-    }//GEN-LAST:event_buttonProsesKurangiJumlahActionPerformed
+        catch (Exception e)
+        {
+            inputProsesKembalian.setText("Rp 0");
+        }
+    }
 
-    private void buttonProsesTambahJumlahActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonProsesTambahJumlahActionPerformed
-        // TODO add your handling code here:
+    private void buttonProsesTambahJumlahActionPerformed(java.awt.event.ActionEvent evt) 
+    {
+        DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
+        int selectedRow = tableProsesOrderan.getSelectedRow();
 
-        int rowCount = tableProsesOrderan.getRowCount(); // Cek apakah ada menu di proses orderan
-        int selectedRow = tableProsesOrderan.getSelectedRow(); // Cek apakah ada menu yang dipilih untuk ditambahkan jumlahnya
-
-        if (rowCount == 0) {
-            JOptionPane.showMessageDialog(this, "Tidak ada menu di proses orderan. Silakan pilih menu terlebih dahulu.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+        // 1. Validasi Seleksi
+        if (modelOrder.getRowCount() == 0) 
+        {
+            JOptionPane.showMessageDialog(this, "Tidak ada menu di proses orderan.", "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        
         if (selectedRow == -1)
         {
             JOptionPane.showMessageDialog(this, "Pilih menu yang ingin ditambahkan jumlahnya.", "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        //Kurangin integer jumlah di kolom 2 (Jumlah) dengan 1
-        int jumlahMenu = Integer.parseInt(tableProsesOrderan.getValueAt(selectedRow, 2).toString());
-        jumlahMenu++;
-        tableProsesOrderan.setValueAt(jumlahMenu, selectedRow, 2); // Update jumlah di kolom 2 (Jumlah)
+        // 2. Inisialisasi Model & Controller
+        KasirController kasir = new KasirController();
+        Pesanan pesanan = kasir.inputPesanan();
 
-        // 1. Ambil harga satuan menggunakan helper (Otomatis menangani Rp, titik, dan koma)
-        double hargaMenu = CurrencyHelper.parseRupiah(tableProsesOrderan.getValueAt(selectedRow, 1).toString());
+        // 3. Eksekusi Logika Tambah Item
+        pesanan.tambahItem(modelOrder, selectedRow);
 
-        // 2. Update variabel totalPembayaran global (Logika penambahan 1 porsi)
-        double totalPembayaran = CurrencyHelper.parseRupiah(inputProsesTotalPembayaran.getText());
-        totalPembayaran += hargaMenu;
-        inputProsesTotalPembayaran.setText(CurrencyHelper.formatRupiah(totalPembayaran));
-        
-        // 3. Hitung subtotal baru berdasarkan jumlahMenu yang telah di-update
-        double subTotal = hargaMenu * jumlahMenu;
-        // 4. Update tampilan subtotal di kolom 3 menggunakan formatRupiah
-        tableProsesOrderan.setValueAt(CurrencyHelper.formatRupiah(subTotal), selectedRow, 3);
-        
-        // Update kembalian setelah menambah jumlah menu
-        double uangTunaiDiterima = CurrencyHelper.parseRupiah(inputUangTunaiDiterima.getText());
-        double kembalian = uangTunaiDiterima - totalPembayaran;
-        inputProsesKembalian.setText(CurrencyHelper.formatRupiah(kembalian));
-    }//GEN-LAST:event_buttonProsesTambahJumlahActionPerformed
+        // 4. Update UI (Total & Kembalian)
+        // Hitung ulang total dari model
+        double total = pesanan.hitungTotal(modelOrder);
+        inputProsesTotalPembayaran.setText(CurrencyHelper.formatRupiah(total));
+
+        // Sinkronisasi Kembalian
+        try
+        {
+            String uangTunaiStr = inputUangTunaiDiterima.getText().trim();
+            double uangDiterima = uangTunaiStr.isEmpty() ? 0 : CurrencyHelper.parseRupiah(uangTunaiStr);
+            double kembalian = uangDiterima - total;
+
+            // Reset jika keranjang kosong
+            if (modelOrder.getRowCount() == 0)
+            {
+                inputProsesTotalPembayaran.setText("Rp 0");
+                inputProsesKembalian.setText("Rp 0");
+                inputProsesKembalian.setForeground(Color.BLACK);
+                return;
+            }
+
+            inputProsesKembalian.setText(CurrencyHelper.formatRupiah(kembalian));
+            
+            // Feedback Warna
+            if (uangDiterima >= total)
+            {
+                inputProsesKembalian.setForeground(new Color(0, 153, 51)); // Hijau
+            }
+            else
+            {
+                inputProsesKembalian.setForeground(new Color(255, 0, 0)); // Merah
+            }
+        }
+        catch (Exception e)
+        {
+            inputProsesKembalian.setText("Rp 0");
+        }
+    }
 
     private void toggleButtonTunaiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_toggleButtonTunaiActionPerformed
         // TODO add your handling code here:
@@ -4609,40 +5735,135 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
     }//GEN-LAST:event_toggleButtonBankActionPerformed
 
-    private void inputSearchPilihMenuKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputSearchPilihMenuKeyReleased
-        // TODO add your handling code here:
+    private void inputSearchPilihMenuKeyReleased(java.awt.event.KeyEvent evt) 
+    {
+        // 1. Ambil Parameter Pencarian & Kategori
         String keyword = inputSearchPilihMenu.getText().trim();
-        TableRowSorter<DefaultTableModel> rowSorter = new TableRowSorter<>((DefaultTableModel) tablePilihMenu.getModel());
-        tablePilihMenu.setRowSorter(rowSorter);
-        if (keyword.isEmpty()) {
-            rowSorter.setRowFilter(null);
-        } else {
-            rowSorter.setRowFilter(RowFilter.regexFilter("(?i)" + keyword, 1)); // Cari di kolom nama_menu (index 1)
-        }
-    }//GEN-LAST:event_inputSearchPilihMenuKeyReleased
+        String selectedKategori = comboKategoriMenu.getSelectedItem().toString();
 
-    private void inputSearchPilihMenuFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputSearchPilihMenuFocusGained
-        // TODO add your handling code here:
-        if(inputSearchPilihMenu.getText().equals("Cari nama menu...")) {
+        // Abaikan pencarian jika masih berupa placeholder
+        if (keyword.equals("Cari nama menu...")) 
+        {
+            keyword = "";
+        }
+
+        // 2. Inisialisasi UI & Reset Table
+        DefaultTableModel model = (DefaultTableModel) tablePilihMenu.getModel();
+        model.setRowCount(0);
+
+        // 3. Query Sinkronisasi (Search + Category + Stock Audit)
+        /* Query ini menyaring berdasarkan dua parameter sekaligus:
+        - Nama Menu (LIKE %keyword%)
+        - Nama Kategori (Filter ComboBox atau tampilkan semua) 
+        */
+        String sql = "SELECT m.id_menu, k.nama_kategori, m.nama_menu, m.harga, " +
+                    "CASE " +
+                    "  WHEN EXISTS ( " +
+                    "    SELECT 1 FROM resep r " +
+                    "    JOIN bahan b ON r.id_bahan = b.id_bahan " +
+                    "    WHERE r.id_menu = m.id_menu AND b.stok < r.takaran " +
+                    "  ) THEN 'Habis' " +
+                    "  ELSE 'Tersedia' " +
+                    "END AS status_realtime " +
+                    "FROM menu m " +
+                    "JOIN kategori_menu k ON m.id_kategori = k.id_kategori " +
+                    "WHERE (m.nama_menu LIKE ?) " +
+                    "AND (k.nama_kategori = ? OR ? = '-- Semua Kategori --')";
+
+        try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection();
+            PreparedStatement ps = conn.prepareStatement(sql))
+        {
+            ps.setString(1, "%" + keyword + "%");
+            ps.setString(2, selectedKategori);
+            ps.setString(3, selectedKategori);
+
+            try (ResultSet rs = ps.executeQuery())
+            {
+                while (rs.next())
+                {
+                    model.addRow(new Object[] 
+                    {
+                        rs.getString("id_menu"),
+                        rs.getString("nama_kategori"),
+                        rs.getString("nama_menu"),
+                        CurrencyHelper.formatRupiah(rs.getDouble("harga")),
+                        rs.getString("status_realtime")
+                    });
+                }
+            }
+        }
+        catch (SQLException e)
+        {
+            System.err.println("[Search Error] Gagal memfilter data: " + e.getMessage());
+        }
+    }
+
+    private void inputSearchPilihMenuFocusGained(java.awt.event.FocusEvent evt) 
+    {
+        // Logika Placeholder Modern
+        if (inputSearchPilihMenu.getText().equals("Cari nama menu...")) 
+        {
             inputSearchPilihMenu.setText("");
+            // Memberikan warna teks hitam saat mulai mengetik
+            inputSearchPilihMenu.setForeground(java.awt.Color.BLACK);
         }
-        //if (fieldSearchPilihMenu.getText().)
-    }//GEN-LAST:event_inputSearchPilihMenuFocusGained
+    }
 
-    private void inputSearchPilihMenuFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputSearchPilihMenuFocusLost
-        // TODO add your handling code here:
-        if(inputSearchPilihMenu.getText().isEmpty()) {
+    private void inputSearchPilihMenuFocusLost(java.awt.event.FocusEvent evt) 
+    {
+        // Mengembalikan Placeholder jika field kosong
+        if (inputSearchPilihMenu.getText().trim().isEmpty()) 
+        {
             inputSearchPilihMenu.setText("Cari nama menu...");
+            // Memberikan warna teks abu-abu untuk kesan placeholder
+            inputSearchPilihMenu.setForeground(java.awt.Color.GRAY);
         }
-    }//GEN-LAST:event_inputSearchPilihMenuFocusLost
+    }
 
-    private void buttonClearPilihMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearPilihMenuActionPerformed
-        // TODO add your handling code here:
+    private void buttonClearPilihMenuActionPerformed(java.awt.event.ActionEvent evt) 
+    {
+        // 1. Reset Semua Filter UI
         inputSearchPilihMenu.setText("Cari nama menu...");
-        TableRowSorter<DefaultTableModel> rowSorter = new TableRowSorter<>((DefaultTableModel) tablePilihMenu.getModel());
-        tablePilihMenu.setRowSorter(rowSorter);
-        rowSorter.setRowFilter(null);
-    }//GEN-LAST:event_buttonClearPilihMenuActionPerformed
+        inputSearchPilihMenu.setForeground(java.awt.Color.GRAY);
+        comboKategoriMenu.setSelectedIndex(0); // Reset ke "-- Semua Kategori --"
+
+        // 2. Muat Ulang Data Tanpa Filter (Real-time Reset)
+        DefaultTableModel model = (DefaultTableModel) tablePilihMenu.getModel();
+        model.setRowCount(0);
+
+        String sqlReset = "SELECT m.id_menu, k.nama_kategori, m.nama_menu, m.harga, " +
+                        "CASE " +
+                        "  WHEN EXISTS ( " +
+                        "    SELECT 1 FROM resep r " +
+                        "    JOIN bahan b ON r.id_bahan = b.id_bahan " +
+                        "    WHERE r.id_menu = m.id_menu AND b.stok < r.takaran " +
+                        "  ) THEN 'Habis' " +
+                        "  ELSE 'Tersedia' " +
+                        "END AS status_realtime " +
+                        "FROM menu m " +
+                        "JOIN kategori_menu k ON m.id_kategori = k.id_kategori";
+
+        try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection();
+            PreparedStatement ps = conn.prepareStatement(sqlReset);
+            ResultSet rs = ps.executeQuery())
+        {
+            while (rs.next())
+            {
+                model.addRow(new Object[] 
+                {
+                    rs.getString("id_menu"),
+                    rs.getString("nama_kategori"),
+                    rs.getString("nama_menu"),
+                    CurrencyHelper.formatRupiah(rs.getDouble("harga")),
+                    rs.getString("status_realtime")
+                });
+            }
+        }
+        catch (SQLException e)
+        {
+            System.err.println("[Reset Error] Gagal memuat ulang data: " + e.getMessage());
+        }
+    }
 
     private void inputUangTunaiDiterimaKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputUangTunaiDiterimaKeyReleased
         // TODO add your handling code here:
@@ -4662,11 +5883,13 @@ public class DashboardFrame extends javax.swing.JFrame {
         {
             // Memberikan feedback jika uang yang dimasukkan masih kurang
             inputProsesKembalian.setText("Uang Kurang");
+            inputProsesKembalian.setForeground(new Color(255, 0, 0)); // Merah
         } 
         else 
         {
             // Menggunakan helper untuk memformat angka double kembali ke Rp
             inputProsesKembalian.setText(CurrencyHelper.formatRupiah(kembalian));
+            inputProsesKembalian.setForeground(new Color(0, 153, 51)); // Hijau
         }
 
     }//GEN-LAST:event_inputUangTunaiDiterimaKeyReleased
@@ -4716,152 +5939,102 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
     }//GEN-LAST:event_inputUangTunaiDiterimaFocusLost
 
-    private void buttonBayarProsesOrderanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBayarProsesOrderanActionPerformed
+    private void buttonKasirProsesPembayaranActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonKasirProsesPembayaranActionPerformed
         // TODO add your handling code here:
 
-        // 1. Inisialisasi & Validasi UI Dasar
-        DefaultTableModel model = (DefaultTableModel) tableProsesOrderan.getModel();
-        if (model.getRowCount() <= 0) 
+        // ============================================================
+        // 1. VALIDASI AWAL
+        // ============================================================
+        DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
+        
+        if (modelOrder.getRowCount() <= 0) 
         {
-            JOptionPane.showMessageDialog(this, "Keranjang belanja kosong!", "Kesalahan", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Keranjang kosong!", "Kesalahan", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        try 
+        // ============================================================
+        // 2. DATA ACQUISITION (Parsing hanya sekali di sini)
+        // ============================================================
+        double totalTagihan = CurrencyHelper.parseRupiah(inputProsesTotalPembayaran.getText());
+        String rawTunai = inputUangTunaiDiterima.getText().trim();
+
+        if (rawTunai.isEmpty()) 
         {
-            // 2. Persiapan & Parsing Data Numerik
-            double totalTagihan = CurrencyHelper.parseRupiah(inputProsesTotalPembayaran.getText());
-            String rawTunai = inputUangTunaiDiterima.getText().trim();
-            
-            if (rawTunai.isEmpty()) 
-            {
-                JOptionPane.showMessageDialog(this, "Masukkan jumlah uang tunai!", "Peringatan", JOptionPane.WARNING_MESSAGE);
-                inputUangTunaiDiterima.requestFocus();
-                return;
-            }
-
-            double uangTunai = CurrencyHelper.parseRupiah(rawTunai);
-
-            // 3. Validasi Kelogisan Pembayaran
-            if (uangTunai < totalTagihan) 
-            {
-                double selisih = totalTagihan - uangTunai;
-                JOptionPane.showMessageDialog(this, 
-                    "Uang tunai tidak mencukupi.\nKekurangan: " + CurrencyHelper.formatRupiah(selisih), 
-                    "Pembayaran Gagal", 
-                    JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-
-            // 4. Penentuan Metode Pembayaran
-            String metode = "Lainnya";
-            if (toggleButtonTunai.isSelected()) metode = "Tunai";
-            else if (toggleButtonQris.isSelected()) metode = "QRIS";
-            else if (toggleButtonBank.isSelected()) metode = "Transfer";
-
-            // 5. Konfirmasi User
-            int konfirmasi = JOptionPane.showConfirmDialog(this, 
-                "Konfirmasi pembayaran sebesar " + CurrencyHelper.formatRupiah(totalTagihan) + "?", 
-                "Konfirmasi Transaksi", 
-                JOptionPane.YES_NO_OPTION);
-                
-            if (konfirmasi != JOptionPane.YES_OPTION) return;
-
-            // 6. Eksekusi Database (Transaction Mode)
-            Connection conn = null;
-            String idTransaksi = IdGenerator.generateTransactionId();
-            String idUser = UserSession.getIdUser();
-
-            try 
-            {
-                conn = DatabaseConfig.getConnection();
-                conn.setAutoCommit(false); // START TRANSACTION
-
-                // A. Simpan Header Transaksi
-                String sqlHeader = "INSERT INTO transaksi (id_transaksi, id_user, total_harga, metode_bayar) VALUES (?, ?, ?, ?)";
-                try (PreparedStatement psH = conn.prepareStatement(sqlHeader)) 
-                {
-                    psH.setString(1, idTransaksi);
-                    psH.setString(2, idUser);
-                    psH.setDouble(3, totalTagihan);
-                    psH.setString(4, metode);
-                    psH.executeUpdate();
-                }
-
-                // B. Simpan Detail Transaksi (Batch Mode)
-                String sqlDetail = "INSERT INTO detail_transaksi (id_detail_transaksi, id_transaksi, id_menu, jumlah, harga_snapshot, subtotal) VALUES (?, ?, ?, ?, ?, ?)";
-                try (PreparedStatement psD = conn.prepareStatement(sqlDetail)) 
-                {
-                    for (int i = 0; i < model.getRowCount(); i++) 
-                    {
-                        // Generate ID Detail unik dengan suffix index untuk menghindari tabrakan Primary Key dalam satu batch
-                        String idDetailBase = IdGenerator.generateDetailId();
-                        String idDetailUnik = idDetailBase + i; 
-                        
-                        String namaMenu = model.getValueAt(i, 0).toString();
-                        double harga = CurrencyHelper.parseRupiah(model.getValueAt(i, 1).toString());
-                        int qty = Integer.parseInt(model.getValueAt(i, 2).toString());
-                        double sub = harga * qty;
-
-                        String idMenu = getIdMenuByName(namaMenu);
-                        if (idMenu == null) throw new Exception("Menu '" + namaMenu + "' tidak ditemukan di database!");
-
-                        psD.setString(1, idDetailUnik);
-                        psD.setString(2, idTransaksi);
-                        psD.setString(3, idMenu);
-                        psD.setInt(4, qty);
-                        psD.setDouble(5, harga);
-                        psD.setDouble(6, sub);
-                        psD.addBatch();
-                    }
-                    psD.executeBatch();
-                }
-
-                // C. Commit jika semua proses insert berhasil
-                conn.commit();
-
-                // 7. Output: Struk & UI Reset
-                // Kita gunakan Transaction ID sebagai referensi utama di struk
-                String receiptHtml = ReceiptUtil.buildReceiptHtml(model, idTransaksi, "DET-", UserSession.getNamaLengkap(), metode, totalTagihan, uangTunai);
-                ReceiptUtil.showReceiptPreview(receiptHtml);
-                
-                // Bersihkan Tabel & Input
-                model.setRowCount(0);
-                inputUangTunaiDiterima.setText("");
-                inputProsesTotalPembayaran.setText("Rp 0");
-                inputProsesKembalian.setText("Rp 0");
-
-                JOptionPane.showMessageDialog(this, "Transaksi Berhasil!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
-
-            } 
-            catch (Exception e) 
-            {
-                // D. Rollback: Jika satu saja gagal, batalkan semua (Header & Detail)
-                if (conn != null) 
-                {
-                    try { conn.rollback(); } catch (SQLException ex) { ex.printStackTrace(); }
-                }
-                throw e; // Lemparkan ke catch blok terluar
-            } 
-            finally 
-            {
-                if (conn != null) 
-                {
-                    try 
-                    { 
-                        conn.setAutoCommit(true); 
-                        conn.close(); 
-                    } 
-                    catch (SQLException e) { e.printStackTrace(); }
-                }
-            }
-        } 
-        catch (Exception e) 
-        {
-            JOptionPane.showMessageDialog(this, "Gagal Memproses Transaksi:\n" + e.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
-            e.printStackTrace();
+            JOptionPane.showMessageDialog(this, "Masukkan uang tunai!", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            inputUangTunaiDiterima.requestFocus();
+            return;
         }
-    }//GEN-LAST:event_buttonBayarProsesOrderanActionPerformed
+
+        double uangTunai = CurrencyHelper.parseRupiah(rawTunai);
+
+        if (uangTunai < totalTagihan) 
+        {
+            double selisih = totalTagihan - uangTunai;
+            JOptionPane.showMessageDialog(this, 
+                "Uang kurang: " + CurrencyHelper.formatRupiah(selisih), 
+                "Pembayaran Gagal", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        // ============================================================
+        // 3. KONFIRMASI
+        // ============================================================
+        int konfirmasi = JOptionPane.showConfirmDialog(this, 
+            "Proses pembayaran " + CurrencyHelper.formatRupiah(totalTagihan) + "?", 
+            "Konfirmasi", JOptionPane.YES_NO_OPTION);
+            
+        if (konfirmasi != JOptionPane.YES_OPTION) return;
+
+        // ============================================================
+        // 4. EXECUTION (Delegasi ke Controller)
+        // ============================================================
+        String idTransaksi = IdGenerator.generateTransactionId();
+        String idUser = UserSession.getIdUser(); 
+        String metode = toggleButtonQris.isSelected() ? "QRIS" : (toggleButtonBank.isSelected() ? "Transfer" : "Tunai");
+
+        KasirController kasirController = new KasirController();
+
+        System.out.println("[DEBUG] Proses Pembayaran - ID Transaksi: " + idTransaksi);
+        System.out.println("[DEBUG] Proses Pembayaran - ID User: " + idUser);
+        System.out.println("[DEBUG] Proses Pembayaran - Total Tagihan: " + totalTagihan);
+        System.out.println("[DEBUG] Proses Pembayaran - Metode: " + metode);
+        boolean sukses = kasirController.prosesPembayaran(idTransaksi, idUser, totalTagihan, metode, modelOrder);
+
+        // ============================================================
+        // 5. POST-PROCESSING (Receipt & Reset)
+        // ============================================================
+        if (sukses) 
+        {
+            System.out.println("[DEBUG] Proses Pembayaran - ID Transaksi: " + idTransaksi);
+            System.out.println("[DEBUG] Proses Pembayaran - ID User: " + idUser);
+            System.out.println("[DEBUG] Proses Pembayaran - Total Tagihan: " + totalTagihan);
+            System.out.println("[DEBUG] Proses Pembayaran - Metode: " + metode);
+            // KRITIKAL: Hitung kembalian secara matematis dari variabel yang sudah ada
+            // JANGAN parse dari inputProsesKembalian.getText()
+            double nominalKembalian = uangTunai - totalTagihan;
+
+            String strukBayar = CurrencyHelper.formatRupiah(uangTunai);
+            String strukKembali = CurrencyHelper.formatRupiah(nominalKembalian);
+
+            // Cetak Struk
+            kasirController.cetakStruk(idTransaksi, strukBayar, strukKembali);
+
+            // Reset UI Components
+            modelOrder.setRowCount(0);
+            inputUangTunaiDiterima.setText("");
+            inputProsesTotalPembayaran.setText("Rp 0");
+            inputProsesKembalian.setText("Rp 0");
+            inputProsesKembalian.setForeground(Color.BLACK);
+            tableProsesOrderan.clearSelection();
+
+            JOptionPane.showMessageDialog(this, "Transaksi Sukses!\nID: " + idTransaksi);
+        } 
+        else 
+        {
+            JOptionPane.showMessageDialog(this, "Gagal simpan ke database!", "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }//GEN-LAST:event_buttonKasirProsesPembayaranActionPerformed
 
     private void buttonEditKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonEditKategoriActionPerformed
         // TODO add your handling code here:
@@ -5392,24 +6565,126 @@ public class DashboardFrame extends javax.swing.JFrame {
         // TODO add your handling code here:
     }//GEN-LAST:event_labelRestockNoTransaksiActionPerformed
 
-    private void buttonRestockSimpanTransaksiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonRestockSimpanTransaksiActionPerformed
-        // TODO add your handling code here:
+    private void buttonRestockSimpanTransaksiActionPerformed(java.awt.event.ActionEvent evt)
+    {
+        DefaultTableModel model = (DefaultTableModel) tableRestockTransaksi.getModel();
+        
+        // ============================================================
+        // 1. DEFENSIVE UI VALIDATION LAYER
+        // ============================================================
+        // Mencegah eksekusi jika tabel antrean keranjang restock kosong
+        if (model.getRowCount() == 0)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Keranjang restock masih kosong! Silakan tambahkan item bahan baku terlebih dahulu.", 
+                "Validasi Gagal", 
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        
+        // Mekanisme konfirmasi ganda (Double-Check) untuk mencegah salah tekan tombol
+        int konfirmasi = JOptionPane.showConfirmDialog(this, 
+            "Apakah Anda yakin data restock sudah benar dan ingin memproses transaksi ini?", 
+            "Konfirmasi Final Transaksi", 
+            JOptionPane.YES_NO_OPTION, 
+            JOptionPane.QUESTION_MESSAGE);
+            
+        if (konfirmasi != JOptionPane.YES_OPTION)
+        {
+            return;
+        }
+        
+        // ============================================================
+        // 2. DATA EXTRACTION FROM COMPONENT METADATA
+        // ============================================================
+        String idPembelian = labelRestockNoTransaksi.getText().trim();
+        String namaSupplier = (String) checkRestockSupplier.getSelectedItem();
+        
+        // Parsing string Rp ke double numerik murni menggunakan utilitas pembantu
+        double totalBayar = CurrencyHelper.parseRupiah(labelRestockTotalBayar.getText());
+        
+        // ============================================================
+        // 3. CONTROLLER DELEGATION & UX PROCESSING STATE
+        // ============================================================
+        RestockController controller = new com.nasgor.pos.controller.RestockController();
+        
+        // Ubah kursor menjadi WAIT_CURSOR untuk menandakan proses I/O database sedang berlangsung
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        
+        // Eksekusi ACID Transaction System di sisi Controller
+        boolean isSukses = controller.simpanTransaksiRestock(idPembelian, namaSupplier, UserSession.getNamaLengkap(), totalBayar, model);
+        
+        // Kembalikan state kursor ke kondisi semula (DEFAULT_CURSOR)
+        this.setCursor(java.awt.Cursor.getDefaultCursor());
+        
+        // ============================================================
+        // 4. POST-TRANSACTION WORKFLOW CONTROLLER
+        // ============================================================
+        if (isSukses)
+        {
+            // Notifikasi visual sukses ke pengguna
+            JOptionPane.showMessageDialog(this, 
+                "Transaksi restock '" + idPembelian + "' berhasil disimpan!\nStok gudang inventori telah diperbarui.", 
+                "Transaksi Sukses", 
+                JOptionPane.INFORMATION_MESSAGE);
+                
+            // Trigger pencetakan Invoice Full Screen Landscape secara otomatis melalui JasperReports Engine
+            controller.cetakInvoice(idPembelian);
+            
+            // Membuka kembali kunci interaksi ComboBox Supplier untuk sesi transaksi berikutnya
+            checkRestockSupplier.setEnabled(true);
+            
+            // Memanggil ulang method inisialisasi awal untuk mereset seluruh form UI & me-refresh statistik
+            setupTransaksiRestockFrame();
+        }
+        else
+        {
+            // Penanganan jika transaksi digagalkan oleh database engine (Rollback state)
+            // Data di JTable sengaja tidak di-clear agar admin tidak perlu menginput ulang jika ada gangguan jaringan
+            JOptionPane.showMessageDialog(this, 
+                "Gagal memproses transaksi restock.\nSilakan periksa konektivitas DBMS atau log sistem Anda.", 
+                "Database Transaction Failure", 
+                JOptionPane.ERROR_MESSAGE);
+        }
     }//GEN-LAST:event_buttonRestockSimpanTransaksiActionPerformed
 
     private void tabbedLaporanStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_tabbedLaporanStateChanged
         // TODO add your handling code here:
         
-        int tabIndex = tabbedMaster.getSelectedIndex();
+        int tabIndex = tabbedLaporan.getSelectedIndex();
         
         System.out.println("[DEBUG] Tab index: " + tabIndex);
         
         switch(tabIndex)
         {
             case 0:
+            {
                 System.out.println("[DEBUG] Tab index: " + tabIndex + " - Laporan Penjualan");
 
                 setupLaporanPenjualanFrame();
                 break;
+            }
+            case 1:
+            {
+                System.out.println("[DEBUG] Tab index: " + tabIndex + " - Laporan Inventaris");
+
+                setupLaporanInventarisFrame();
+                break;
+            }
+            case 2:
+            {
+                System.out.println("[DEBUG] Tab index: " + tabIndex + " - Laporan Pembelian");
+
+                setupLaporanPembelianFrame();
+                break;
+            }
+            case 3:
+            {
+                System.out.println("[DEBUG] Tab index: " + tabIndex + " - Laporan Restock");
+
+                setupAnalisisKeuanganFrame();
+                break;
+            }
             default:
                 System.out.println("[DEBUG] Tab index tidak dikenali: " + tabIndex);
         }
@@ -5475,125 +6750,380 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
     }//GEN-LAST:event_tabelLaporanLogTransaksiMouseClicked
 
-    private void buttonRestockTambahBahanActionPerformed(java.awt.event.ActionEvent evt)
-    {
-        // 1. Ambil Data dari Input UI
-        String namaBahan = (String) checkRestockPilihBahan.getSelectedItem();
-        String hargaBeliStr = inputRestockHargaBeliSatuan.getText().trim();
-        String jumlahStr = inputRestockJumlah.getText().trim();
-        String satuan = inputRestockSatuanBahan.getText().trim();
-
-        // 2. Validasi Input (Checking Ketat)
-        if (namaBahan == null || hargaBeliStr.isEmpty() || jumlahStr.isEmpty() || satuan.equals("-"))
+    private void tableLogPembelianMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tableLogPembelianMouseClicked
+        // TODO add your handling code here:
+        
+        // 1. Validasi Seleksi Baris
+        int selectedRow = tableLogPembelian.getSelectedRow();
+        if (selectedRow == -1) 
         {
-            JOptionPane.showMessageDialog(this, 
-                "Lengkapi data bahan, harga, dan jumlah sebelum menambahkan ke antrean!", 
-                "Peringatan", 
-                JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        try
+        // 2. UI Feedback: Memberikan indikasi proses loading
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+
+        // 3. Identifikasi Parameter Kunci
+        // Mengambil ID Pembelian dari kolom pertama (Indeks 0)
+        String idPembelian = tableLogPembelian.getValueAt(selectedRow, 0).toString();
+
+        // 4. Inisialisasi Table Model Detail
+        // Urutan Kolom: ID Detail | ID Pembelian | Nama Bahan | Jumlah | Harga Beli | Subtotal
+        DefaultTableModel modelDetail = (DefaultTableModel) tableDetailItemPembelian.getModel();
+        modelDetail.setRowCount(0); // Reset data lama agar tidak tumpang tindih
+
+        // 5. Eksekusi Independent Query untuk Data Detail
+        // Melakukan JOIN dengan tabel bahan untuk mendapatkan deskripsi nama bahan
+        String sql = "SELECT dp.id_detail_pembelian, dp.id_pembelian, b.nama_bahan, " +
+                    "dp.jumlah, dp.harga_beli, dp.subtotal " +
+                    "FROM detail_pembelian dp " +
+                    "JOIN bahan b ON dp.id_bahan = b.id_bahan " +
+                    "WHERE dp.id_pembelian = ?";
+
+        try (Connection conn = DatabaseConfig.getConnection();
+            PreparedStatement ps = conn.prepareStatement(sql))
         {
-            // Konversi dan Validasi Angka
-            double hargaBeli = Double.parseDouble(hargaBeliStr);
-            double jumlah = Double.parseDouble(jumlahStr);
-            double subtotal = hargaBeli * jumlah;
+            ps.setString(1, idPembelian);
 
-            if (jumlah <= 0 || hargaBeli <= 0)
+            try (ResultSet rs = ps.executeQuery())
             {
-                JOptionPane.showMessageDialog(this, 
-                    "Jumlah dan Harga Beli harus lebih besar dari nol!", 
-                    "Validasi Gagal", 
-                    JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-
-            // 3. Ambil ID Bahan dari Database (Independent Query)
-            // Memastikan id_bahan sesuai dengan yang terdaftar di tabel 'bahan'
-            String idBahan = "";
-            String sqlCek = "SELECT id_bahan FROM bahan WHERE nama_bahan = ?";
-
-            try (Connection conn = DatabaseConfig.getConnection();
-                 PreparedStatement ps = conn.prepareStatement(sqlCek))
-            {
-                ps.setString(1, namaBahan);
-                try (ResultSet rs = ps.executeQuery())
+                boolean dataFound = false;
+                while (rs.next())
                 {
-                    if (rs.next())
+                    dataFound = true;
+                    // Memasukkan data ke baris tabel detail
+                    modelDetail.addRow(new Object[] 
                     {
-                        idBahan = rs.getString("id_bahan");
-                    }
-                    else
-                    {
-                        JOptionPane.showMessageDialog(this, "Bahan tidak ditemukan di database!");
-                        return;
-                    }
+                        rs.getString("id_detail_pembelian"),
+                        rs.getString("id_pembelian"),
+                        rs.getString("nama_bahan"),
+                        rs.getDouble("jumlah"),
+                        CurrencyHelper.formatRupiah(rs.getDouble("harga_beli")),
+                        CurrencyHelper.formatRupiah(rs.getDouble("subtotal"))
+                    });
                 }
-            }
 
-            // 4. Proteksi Duplikasi di Tabel (Antrean)
-            DefaultTableModel model = (DefaultTableModel) tableRestockTransaksi.getModel();
-            for (int i = 0; i < model.getRowCount(); i++)
-            {
-                // Cek berdasarkan ID Bahan (Kolom 0)
-                if (model.getValueAt(i, 0).toString().equals(idBahan))
+                if (!dataFound)
                 {
-                    JOptionPane.showMessageDialog(this, 
-                        "Bahan '" + namaBahan + "' sudah ada di daftar antrean restock. \n" +
-                        "Silakan hapus baris tersebut jika ingin memperbarui jumlah/harga.", 
-                        "Duplikasi Item", 
-                        JOptionPane.WARNING_MESSAGE);
-                    return;
+                    System.out.println("[Warning] Transaksi " + idPembelian + " tidak memiliki data detail.");
                 }
             }
-
-            // 5. Tambahkan ke JTable (Master-Detail Queue)
-            // Sesuai urutan kolom: No/ID, Nama Bahan, Jumlah, Satuan, Harga Beli, Subtotal
-            model.addRow(new Object[]
-            {
-                idBahan,
-                namaBahan,
-                jumlah,
-                satuan,
-                CurrencyHelper.formatRupiah(hargaBeli),
-                CurrencyHelper.formatRupiah(subtotal)
-            });
-
-            // 6. Update Label Total Bayar di Footer
-            // BUG FIX: Menghitung total dari raw value (subtotal), bukan mem-parse string Rupiah di tabel
-            double totalBayar = 0;
-            for (int i = 0; i < model.getRowCount(); i++)
-            {
-                // Membersihkan format Rupiah (Rp, titik, dsb) agar bisa di-parse kembali menjadi Double
-                String rawSubtotal = model.getValueAt(i, 5).toString()
-                        .replaceAll("[^0-9]", ""); // Hanya menyisakan angka
-                
-                if (!rawSubtotal.isEmpty())
-                {
-                    totalBayar += Double.parseDouble(rawSubtotal);
-                }
-            }
-            labelRestockTotalBayar.setText(CurrencyHelper.formatRupiah(totalBayar));
-
-            // 7. Reset Input Fields (Hanya area input detail bahan)
-            inputRestockJumlah.setText("");
-            inputRestockHargaBeliSatuan.setText("0");
-            checkRestockPilihBahan.requestFocus();
-
-        }
-        catch (NumberFormatException e)
-        {
-            JOptionPane.showMessageDialog(this, 
-                "Format angka tidak valid! Gunakan angka tanpa pemisah ribuan.", 
-                "Peringatan", 
-                JOptionPane.WARNING_MESSAGE);
         }
         catch (SQLException e)
         {
-            System.err.println("[Database Error] Gagal validasi bahan: " + e.getMessage());
-            JOptionPane.showMessageDialog(this, "Kesalahan koneksi database!");
+            System.err.println("[Critical Error] Gagal memuat detail pembelian: " + e.getMessage());
+            JOptionPane.showMessageDialog(this, 
+                "Terjadi kegagalan sistem saat mengambil detail item:\n" + e.getMessage(), 
+                "Database Error", 
+                JOptionPane.ERROR_MESSAGE);
         }
+        finally
+        {
+            // 6. Restore Cursor State
+            this.setCursor(java.awt.Cursor.getDefaultCursor());
+        }
+    }//GEN-LAST:event_tableLogPembelianMouseClicked
+
+    private void comboKategoriMenuItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_comboKategoriMenuItemStateChanged
+        // TODO add your handling code here:
+
+        // 1. Validasi Status Seleksi
+        // Mencegah double-run: hanya eksekusi saat item baru benar-benar dipilih
+        if (evt.getStateChange() == java.awt.event.ItemEvent.SELECTED) 
+        {
+            // 2. Inisialisasi UI & State Loading
+            this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+            
+            DefaultTableModel model = (DefaultTableModel) tablePilihMenu.getModel();
+            model.setRowCount(0); // Reset data lama agar tidak tumpang tindih
+
+            String selectedKategori = comboKategoriMenu.getSelectedItem().toString();
+
+            // 3. Query SQL Dinamis dengan Filter Kategori & Audit Stok
+            /* Clause WHERE menangani dua kondisi: 
+            Jika '-- Semua Kategori --' dipilih, abaikan filter kategori.
+            Jika kategori spesifik dipilih, tampilkan menu yang sesuai. */
+            String sql = "SELECT m.id_menu, k.nama_kategori, m.nama_menu, m.harga, " +
+                        "CASE " +
+                        "  WHEN EXISTS ( " +
+                        "    SELECT 1 FROM resep r " +
+                        "    JOIN bahan b ON r.id_bahan = b.id_bahan " +
+                        "    WHERE r.id_menu = m.id_menu AND b.stok < r.takaran " +
+                        "  ) THEN 'Habis' " +
+                        "  ELSE 'Tersedia' " +
+                        "END AS status_realtime " +
+                        "FROM menu m " +
+                        "JOIN kategori_menu k ON m.id_kategori = k.id_kategori " +
+                        "WHERE k.nama_kategori = ? OR ? = '-- Semua Kategori --'";
+
+            try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql))
+            {
+                ps.setString(1, selectedKategori);
+                ps.setString(2, selectedKategori);
+
+                try (ResultSet rs = ps.executeQuery())
+                {
+                    while (rs.next())
+                    {
+                        // 4. Masukkan data ke model tabel katalog
+                        model.addRow(new Object[] 
+                        {
+                            rs.getString("id_menu"),
+                            rs.getString("nama_kategori"),
+                            rs.getString("nama_menu"),
+                            CurrencyHelper.formatRupiah(rs.getDouble("harga")),
+                            rs.getString("status_realtime")
+                        });
+                    }
+                }
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Kasir Error] Filter kategori gagal: " + e.getMessage());
+                javax.swing.JOptionPane.showMessageDialog(this, 
+                    "Gagal memfilter menu: " + e.getMessage(), 
+                    "Database Error", 
+                    javax.swing.JOptionPane.ERROR_MESSAGE);
+            }
+            finally
+            {
+                // 5. Restore UI State
+                this.setCursor(java.awt.Cursor.getDefaultCursor());
+            }
+        }
+            
+    }//GEN-LAST:event_comboKategoriMenuItemStateChanged
+
+    private void inputRestockHargaBeliSatuanFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputRestockHargaBeliSatuanFocusGained
+        // TODO add your handling code here:
+        if (inputRestockHargaBeliSatuan.getText().equals("Masukkan harga beli"))
+        {
+            inputRestockHargaBeliSatuan.setText("");
+        }
+    }//GEN-LAST:event_inputRestockHargaBeliSatuanFocusGained
+
+    private void inputRestockHargaBeliSatuanFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputRestockHargaBeliSatuanFocusLost
+        // TODO add your handling code here:
+        if (inputRestockHargaBeliSatuan.getText().trim().isEmpty()) {
+            inputRestockHargaBeliSatuan.setText("Masukkan harga beli");
+        }
+    }//GEN-LAST:event_inputRestockHargaBeliSatuanFocusLost
+
+    private void inputRestockJumlahFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputRestockJumlahFocusGained
+        // TODO add your handling code here:
+        if (inputRestockJumlah.getText().equals("Masukkan jumlah"))
+        {
+            inputRestockJumlah.setText("");
+        }
+    }//GEN-LAST:event_inputRestockJumlahFocusGained
+
+    private void inputRestockJumlahFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputRestockJumlahFocusLost
+        // TODO add your handling code here:
+        if (inputRestockJumlah.getText().trim().isEmpty()) {
+            inputRestockJumlah.setText("Masukkan jumlah");
+        }
+    }//GEN-LAST:event_inputRestockJumlahFocusLost
+
+    private void checkRestockPilihBahanItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_checkRestockPilihBahanItemStateChanged
+        // TODO add your handling code here:
+
+        // 1. STATE VALIDATION
+        // Hanya eksekusi logika jika state adalah SELECTED untuk menghindari double-trigger (DESELECTED & SELECTED)
+        if (evt.getStateChange() != java.awt.event.ItemEvent.SELECTED) 
+        {
+            return;
+        }
+
+        Object selectedItem = checkRestockPilihBahan.getSelectedItem();
+        if (selectedItem == null) 
+        {
+            inputRestockSatuanBahan.setText("-");
+            inputRestockHargaBeliSatuan.setText("0");
+            inputRestockJumlah.setText("");
+            return;
+        }
+
+        // 2. STATE RESET FOR MANUAL INPUT SAFETY
+        // Mengosongkan field input pendukung untuk mencegah kesalahan input harga/jumlah dari item sebelumnya
+        String selectedBahan = selectedItem.toString();
+        inputRestockHargaBeliSatuan.setText("Masukkan harga beli");
+        inputRestockJumlah.setText("Masukkan jumlah");
+
+        // 3. DATABASE DATA ACQUISITION
+        String sql = "SELECT satuan FROM bahan WHERE nama_bahan = ?";
+
+        try (Connection conn = DatabaseConfig.getConnection();
+            PreparedStatement ps = conn.prepareStatement(sql)) 
+        {
+            ps.setString(1, selectedBahan);
+
+            try (ResultSet rs = ps.executeQuery()) 
+            {
+                if (rs.next()) 
+                {
+                    String satuan = rs.getString("satuan");
+                    
+                    // Amankan data jika kolom satuan di database bernilai null atau kosong
+                    if (satuan != null && !satuan.trim().isEmpty())
+                    {
+                        inputRestockSatuanBahan.setText(satuan);
+                    }
+                    else
+                    {
+                        inputRestockSatuanBahan.setText("-");
+                    }
+                } 
+                else 
+                {
+                    inputRestockSatuanBahan.setText("-");
+                }
+            }
+        } 
+        catch (SQLException e) 
+        {
+            System.err.println("[Database Error] Gagal fetch metadata satuan bahan: " + e.getMessage());
+            inputRestockSatuanBahan.setText("-");
+            
+            // Memberikan feedback visual yang informatif pada Event Dispatch Thread (EDT)
+            JOptionPane.showMessageDialog(this, 
+                "Gagal mengambil konektivitas data satuan dari database.\nDetail: " + e.getMessage(), 
+                "Database Error", 
+                JOptionPane.ERROR_MESSAGE);
+        }
+    }//GEN-LAST:event_checkRestockPilihBahanItemStateChanged
+
+    private void buttonRestockTambahBahanActionPerformed(java.awt.event.ActionEvent evt)
+    {
+        // TODO add your handling code here:
+        
+        // ============================================================
+        // 1. DATA ACQUISITION FROM UI COMPONENTS
+        // ============================================================
+        String selectedSupplier = (String) checkRestockSupplier.getSelectedItem();
+        String selectedBahan = (String) checkRestockPilihBahan.getSelectedItem();
+        String hargaBeliSatuanStr = inputRestockHargaBeliSatuan.getText().trim();
+        String jumlahStr = inputRestockJumlah.getText().trim();
+        String satuan = inputRestockSatuanBahan.getText().trim();
+
+        // ============================================================
+        // 2. DEFENSIVE VALIDATION LAYER
+        // ============================================================
+        // Validasi Komponen Supplier
+        if (selectedSupplier == null || selectedSupplier.trim().isEmpty())
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Silakan pilih supplier terlebih dahulu sebelum menambahkan bahan.", 
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
+            checkRestockSupplier.requestFocus();
+            return;
+        }
+
+        // Validasi Pilihan Bahan Baku
+        if (selectedBahan == null) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Silakan pilih bahan yang ingin direstock.", 
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        // Validasi Komponen Harga Beli Manual (Mendukung format angka desimal/bulat)
+        if (hargaBeliSatuanStr.isEmpty() || hargaBeliSatuanStr.equals("Masukkan harga beli") || !hargaBeliSatuanStr.matches("\\d+(\\.\\d{1,2})?")) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Silakan masukkan harga beli satuan yang valid (angka).", 
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
+            inputRestockHargaBeliSatuan.requestFocus();
+            return;
+        }
+
+        // Validasi Komponen Jumlah Volume Bahan (Mendukung gramasi desimal/pecahan)
+        if (jumlahStr.isEmpty() || jumlahStr.equals("Masukkan jumlah") || !jumlahStr.matches("\\d+(\\.\\d{1,2})?")) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Silakan masukkan jumlah yang valid (angka).", 
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
+            inputRestockJumlah.requestFocus();
+            return;
+        }
+
+        // ============================================================
+        // 3. MATHEMATICAL CALCULATION
+        // ============================================================
+        double hargaBeliSatuan = Double.parseDouble(hargaBeliSatuanStr);
+        double jumlah = Double.parseDouble(jumlahStr);
+        double subtotal = hargaBeliSatuan * jumlah;
+
+        DefaultTableModel model = (DefaultTableModel) tableRestockTransaksi.getModel();
+        
+        // ============================================================
+        // 4. ITEM CONSOLIDATION LOGIC (Mencegah Redundansi Baris JTable)
+        // ============================================================
+        boolean itemEksis = false;
+        int barisEksisIndex = -1;
+
+        // Pindai JTable untuk mendeteksi apakah bahan baku sudah dimasukkan sebelumnya
+        for (int i = 0; i < model.getRowCount(); i++)
+        {
+            if (model.getValueAt(i, 1).toString().equals(selectedBahan))
+            {
+                itemEksis = true;
+                barisEksisIndex = i;
+                break;
+            }
+        }
+
+        if (itemEksis)
+        {
+            // Jika bahan sudah ada, akumulasikan QTY lama dengan QTY baru
+            double jumlahLama = Double.parseDouble(model.getValueAt(barisEksisIndex, 2).toString());
+            double jumlahBaru = jumlahLama + jumlah;
+            double subtotalBaru = jumlahBaru * hargaBeliSatuan; // Mengikuti rate harga beli terbaru yang diinput
+
+            // Update sel data pada baris yang sama
+            model.setValueAt(jumlahBaru, barisEksisIndex, 2);
+            model.setValueAt(CurrencyHelper.formatRupiah(hargaBeliSatuan), barisEksisIndex, 4);
+            model.setValueAt(CurrencyHelper.formatRupiah(subtotalBaru), barisEksisIndex, 5);
+        }
+        else
+        {
+            // Jika bahan belum ada, inject sebagai record baris baru di tabel antrean
+            model.addRow(new Object[] { 
+                model.getRowCount() + 1, 
+                selectedBahan, 
+                jumlah, 
+                satuan, 
+                CurrencyHelper.formatRupiah(hargaBeliSatuan),
+                CurrencyHelper.formatRupiah(subtotal) 
+            });
+        }
+        
+        // ============================================================
+        // 5. TRANSACTIONAL UX LOCK & POST-ADD CLEANUP
+        // ============================================================
+        // Kunci ComboBox Supplier agar tidak terjadi kerancuan multi-supplier dalam satu nota
+        if (model.getRowCount() > 0)
+        {
+            checkRestockSupplier.setEnabled(false);
+        }
+        
+        // Reset fields input agar siap menerima input item berikutnya secara cepat
+        inputRestockHargaBeliSatuan.setText("Masukkan harga beli");
+        inputRestockJumlah.setText("Masukkan jumlah");
+        checkRestockPilihBahan.requestFocus();
+        
+        // ============================================================
+        // 6. ACCUMULATE GRAND TOTAL
+        // ============================================================
+        double totalBayar = 0.0;
+        for (int i = 0; i < model.getRowCount(); i++) 
+        {
+            double subtotalBaris = CurrencyHelper.parseRupiah(model.getValueAt(i, 5).toString());
+            totalBayar += subtotalBaris;
+        }
+        
+        labelRestockTotalBayar.setText(CurrencyHelper.formatRupiah(totalBayar));
     }
 
     /**
@@ -5633,8 +7163,12 @@ public class DashboardFrame extends javax.swing.JFrame {
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JPanel AnalisisKeuangan;
     private javax.swing.JPanel BahanPanel;
     private javax.swing.JPanel KategoriPanel;
+    private javax.swing.JPanel LaporanPembelian;
+    private javax.swing.JPanel LaporanPenjualan;
+    private javax.swing.JPanel LaporanStokInventaris;
     private javax.swing.JPanel MenuPanel;
     private javax.swing.JPanel NavigasiLaporan;
     private javax.swing.JPanel NavigasiMaster;
@@ -5644,7 +7178,6 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JPanel SupplierPanel;
     private javax.swing.JPanel TransaksiPanel;
     private javax.swing.JPanel UserPanel;
-    private javax.swing.JButton buttonBayarProsesOrderan;
     private javax.swing.JButton buttonClearPilihMenu;
     private javax.swing.JButton buttonEditKategori;
     private javax.swing.JButton buttonEditMenu;
@@ -5656,6 +7189,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JButton buttonHapusResep;
     private javax.swing.JButton buttonHapusSupplier;
     private javax.swing.JButton buttonHapusUser;
+    private javax.swing.JButton buttonKasirProsesPembayaran;
     private javax.swing.JButton buttonPilihMenu;
     private javax.swing.JButton buttonProsesKurangiJumlah;
     private javax.swing.JButton buttonProsesTambahJumlah;
@@ -5669,8 +7203,10 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JButton button_editBahan;
     private javax.swing.JButton button_hapusBahan;
     private javax.swing.JButton button_tambahBahan;
+    private javax.swing.JPanel chartPenjualanKasirBulanIni;
     private javax.swing.JComboBox<String> checkRestockPilihBahan;
     private javax.swing.JComboBox<String> checkRestockSupplier;
+    private javax.swing.JComboBox<String> comboKategoriMenu;
     private javax.swing.JTextField inputProsesKembalian;
     private javax.swing.JTextField inputProsesTotalPembayaran;
     private javax.swing.JTextField inputRestockHargaBeliSatuan;
@@ -5680,14 +7216,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JTextField inputSearchPilihMenu;
     private javax.swing.JTextField inputUangTunaiDiterima;
     private javax.swing.JButton jButton1;
-    private javax.swing.JButton jButton2;
-    private javax.swing.JButton jButton3;
-    private javax.swing.JButton jButton4;
-    private javax.swing.JComboBox<String> jComboBox2;
-    private javax.swing.JComboBox<String> jComboBox3;
-    private javax.swing.JComboBox<String> jComboBox4;
     private com.toedter.calendar.JDateChooser jDateChooser1;
-    private com.toedter.calendar.JDateChooser jDateChooser2;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel10;
     private javax.swing.JLabel jLabel11;
@@ -5718,6 +7247,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel34;
     private javax.swing.JLabel jLabel35;
     private javax.swing.JLabel jLabel36;
+    private javax.swing.JLabel jLabel37;
     private javax.swing.JLabel jLabel38;
     private javax.swing.JLabel jLabel39;
     private javax.swing.JLabel jLabel4;
@@ -5725,7 +7255,9 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel41;
     private javax.swing.JLabel jLabel42;
     private javax.swing.JLabel jLabel43;
+    private javax.swing.JLabel jLabel44;
     private javax.swing.JLabel jLabel45;
+    private javax.swing.JLabel jLabel46;
     private javax.swing.JLabel jLabel47;
     private javax.swing.JLabel jLabel48;
     private javax.swing.JLabel jLabel49;
@@ -5765,13 +7297,9 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel8;
     private javax.swing.JLabel jLabel80;
     private javax.swing.JLabel jLabel81;
-    private javax.swing.JLabel jLabel82;
     private javax.swing.JLabel jLabel83;
-    private javax.swing.JLabel jLabel84;
     private javax.swing.JLabel jLabel85;
-    private javax.swing.JLabel jLabel86;
     private javax.swing.JLabel jLabel87;
-    private javax.swing.JLabel jLabel88;
     private javax.swing.JLabel jLabel89;
     private javax.swing.JLabel jLabel9;
     private javax.swing.JLabel jLabel90;
@@ -5779,7 +7307,9 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel92;
     private javax.swing.JLabel jLabel93;
     private javax.swing.JLabel jLabel94;
-    private com.toedter.calendar.JMonthChooser jMonthChooser1;
+    private javax.swing.JLabel jLabel95;
+    private javax.swing.JLabel jLabel96;
+    private javax.swing.JLabel jLabel97;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel10;
     private javax.swing.JPanel jPanel11;
@@ -5843,14 +7373,8 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JPanel jPanel64;
     private javax.swing.JPanel jPanel65;
     private javax.swing.JPanel jPanel66;
-    private javax.swing.JPanel jPanel67;
-    private javax.swing.JPanel jPanel68;
     private javax.swing.JPanel jPanel69;
     private javax.swing.JPanel jPanel7;
-    private javax.swing.JPanel jPanel70;
-    private javax.swing.JPanel jPanel71;
-    private javax.swing.JPanel jPanel72;
-    private javax.swing.JPanel jPanel73;
     private javax.swing.JPanel jPanel74;
     private javax.swing.JPanel jPanel75;
     private javax.swing.JPanel jPanel76;
@@ -5863,6 +7387,11 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JScrollPane jScrollPane12;
     private javax.swing.JScrollPane jScrollPane13;
     private javax.swing.JScrollPane jScrollPane14;
+    private javax.swing.JScrollPane jScrollPane15;
+    private javax.swing.JScrollPane jScrollPane16;
+    private javax.swing.JScrollPane jScrollPane17;
+    private javax.swing.JScrollPane jScrollPane18;
+    private javax.swing.JScrollPane jScrollPane19;
     private javax.swing.JScrollPane jScrollPane2;
     private javax.swing.JScrollPane jScrollPane3;
     private javax.swing.JScrollPane jScrollPane4;
@@ -5872,13 +7401,15 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JScrollPane jScrollPane8;
     private javax.swing.JScrollPane jScrollPane9;
     private javax.swing.JTabbedPane jTabbedPane1;
-    private javax.swing.JTable jTable10;
-    private javax.swing.JTable jTable3;
-    private javax.swing.JTable jTable9;
-    private com.toedter.calendar.JYearChooser jYearChooser1;
     private javax.swing.JLabel labelBahanAktif;
+    private javax.swing.JLabel labelBahanPalingBanyakDibeli;
+    private javax.swing.JLabel labelLabaKotorGrossProfit;
+    private javax.swing.JLabel labelLaporanBahanCepatHabis;
+    private javax.swing.JLabel labelLaporanBahanStokKritis;
     private javax.swing.JLabel labelLaporanMenuTerlaris;
     private javax.swing.JLabel labelLaporanRataRataTransaksi;
+    private javax.swing.JLabel labelLaporanTotalJenisBahan;
+    private javax.swing.JLabel labelLaporanTotalNilaiAset;
     private javax.swing.JLabel labelLaporanTotalOmzet;
     private javax.swing.JLabel labelLaporanTotalTransaksi;
     private javax.swing.JLabel labelMenuTerdaftar;
@@ -5891,25 +7422,43 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel labelRestockSupplierAktif;
     private javax.swing.JLabel labelRestockTotalBayar;
     private javax.swing.JLabel labelRestockTotalPengeluaran;
+    private javax.swing.JLabel labelSupplierUtama;
     private javax.swing.JLabel labelTopSuppplier;
     private javax.swing.JLabel labelTotalBahan;
     private javax.swing.JLabel labelTotalKategori;
     private javax.swing.JLabel labelTotalMenu;
     private javax.swing.JLabel labelTotalNilaiPengadaan;
+    private javax.swing.JLabel labelTotalOmzetRevenue;
+    private javax.swing.JLabel labelTotalPengeluaranBulanIni;
+    private javax.swing.JLabel labelTotalPengeluaranExpense;
     private javax.swing.JLabel labelTotalResep;
     private javax.swing.JLabel labelTotalRoleAdmin;
     private javax.swing.JLabel labelTotalRoleKasir;
     private javax.swing.JLabel labelTotalStokHabis;
     private javax.swing.JLabel labelTotalStokMenipis;
     private javax.swing.JLabel labelTotalSupplier;
+    private javax.swing.JLabel labelTotalTransaksiRestok;
     private javax.swing.JLabel labelTotalUser;
     private javax.swing.JPanel paneLineChartTrenPenjualan;
+    private javax.swing.JPanel panelChartIncomeVsExpense;
+    private javax.swing.JPanel panelChartLaporan5StokRendah;
+    private javax.swing.JPanel panelChartLaporanKomposisiSatuan;
+    private javax.swing.JPanel panelChartMarginKeuntungan;
+    private javax.swing.JPanel panelChartMetodePembayaranTren;
+    private javax.swing.JPanel panelChartPengeluaranPersupplier;
+    private javax.swing.JPanel panelChartTrenPengeluaran;
     private javax.swing.JPanel panelPieChartKategoriTerlari;
     private javax.swing.JTabbedPane tabbedLaporan;
     private javax.swing.JTabbedPane tabbedMaster;
     private javax.swing.JTabbedPane tabbedTransaksi;
     private javax.swing.JTable tabelLaporanLogTransaksi;
+    private javax.swing.JTable tableAnalisisHPPandProfitabilitas;
+    private javax.swing.JTable tableBukuKasTerpadu;
+    private javax.swing.JTable tableDetailItemPembelian;
+    private javax.swing.JTable tableDetailPergerakanStok;
     private javax.swing.JTable tableLaporanDetailItem;
+    private javax.swing.JTable tableLaporanInventarisRealTime;
+    private javax.swing.JTable tableLogPembelian;
     private javax.swing.JTable tableMasterBahan;
     private javax.swing.JTable tableMasterKategori;
     private javax.swing.JTable tableMasterMenu;
@@ -5919,6 +7468,8 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JTable tablePilihMenu;
     private javax.swing.JTable tableProsesOrderan;
     private javax.swing.JTable tableRestockTransaksi;
+    private javax.swing.JTable tableRiwayatStokKeluar;
+    private javax.swing.JTable tableRiwayatStokMasuk;
     private javax.swing.JToggleButton toggleButtonBank;
     private javax.swing.JToggleButton toggleButtonQris;
     private javax.swing.JToggleButton toggleButtonTunai;

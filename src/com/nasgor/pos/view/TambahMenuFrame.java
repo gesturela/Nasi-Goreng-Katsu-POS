@@ -5,7 +5,6 @@
 package com.nasgor.pos.view;
 import com.nasgor.pos.config.DatabaseConfig;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 
 import javax.swing.JOptionPane;
@@ -317,8 +316,6 @@ public class TambahMenuFrame extends javax.swing.JDialog {
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton buttonBatalTambahMenu;
-    private javax.swing.JButton buttonSimpanEditMenu;
-    private javax.swing.JButton buttonSimpanEditMenu1;
     private javax.swing.JButton buttonSimpanTambahMenu;
     private javax.swing.JComboBox<String> checkKategoriMenu;
     private javax.swing.JTextField inputHargaMenu;

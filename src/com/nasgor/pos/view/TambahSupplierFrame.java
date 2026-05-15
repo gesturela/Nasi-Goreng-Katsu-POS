@@ -3,7 +3,6 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
  */
 package com.nasgor.pos.view;
-import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import com.nasgor.pos.config.DatabaseConfig;
 

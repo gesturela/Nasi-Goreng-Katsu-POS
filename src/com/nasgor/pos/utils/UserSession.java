@@ -1,4 +1,4 @@
-package com.nasgor.pos.util;
+package com.nasgor.pos.utils;
 
 /**
  * Global Session Handler untuk menyimpan data user yang sedang login.

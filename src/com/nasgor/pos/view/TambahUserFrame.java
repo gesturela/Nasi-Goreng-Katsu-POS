@@ -8,7 +8,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import org.mindrot.jbcrypt.BCrypt;
-import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 
 /**
