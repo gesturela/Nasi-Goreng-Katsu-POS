@@ -185,12 +185,12 @@ public class TambahUserFrame extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonBatalTambahUserActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalTambahUserActionPerformed
-        // TODO add your handling code here:
+        
         this.dispose();
     }//GEN-LAST:event_buttonBatalTambahUserActionPerformed
 
     private void buttonTambahUserActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahUserActionPerformed
-        // TODO add your handling code here:
+        
 
         // 1. Ambil dan Sanitasi Data
         String idUser = inputIdUser.getText().trim();

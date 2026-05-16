@@ -177,13 +177,13 @@ public class TambahMenuFrame extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonBatalTambahMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalTambahMenuActionPerformed
-        // TODO add your handling code here:
+        
 
         this.dispose();
     }//GEN-LAST:event_buttonBatalTambahMenuActionPerformed
 
     private void buttonSimpanTambahMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanTambahMenuActionPerformed
-        // TODO add your handling code here:
+        
         
         // 1. Ambil dan Sanitasi Data
         String idMenu = inputIdMenu.getText().trim();

@@ -2,7 +2,6 @@ package com.nasgor.pos.controller;
 
 import com.nasgor.pos.config.DatabaseConfig;
 import com.nasgor.pos.utils.CurrencyHelper;
-import com.nasgor.pos.utils.IdGenerator;
 
 import net.sf.jasperreports.engine.JRResultSetDataSource;
 import net.sf.jasperreports.engine.JasperCompileManager;

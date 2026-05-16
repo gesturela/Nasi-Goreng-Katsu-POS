@@ -176,12 +176,12 @@ public class TambahSupplierFrame extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonBatalTambahSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalTambahSupplierActionPerformed
-        // TODO add your handling code here:
+        
         this.dispose();
     }//GEN-LAST:event_buttonBatalTambahSupplierActionPerformed
 
     private void buttonTambahSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahSupplierActionPerformed
-        // TODO add your handling code here:
+        
 
         String idSupplier = inputIdSupplier.getText();
         String namaSupplier = inputNamaSupplier.getText();

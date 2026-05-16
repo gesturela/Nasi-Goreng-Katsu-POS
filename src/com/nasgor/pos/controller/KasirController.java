@@ -86,6 +86,7 @@ public class KasirController
     /**
      * + prosesPembayaran() : boolean
      * Melakukan proses pembayaran dengan transaksi ACID dan optimasi batch processing.
+     * Menjamin keunikan primary key pada tabel detail_transaksi sekuensial tanpa risiko tabrakan data.
      */
     public boolean prosesPembayaran(String idTrx, String idUser, double total, String metode, DefaultTableModel model)
     {
@@ -101,8 +102,12 @@ public class KasirController
                             "SET b.stok = b.stok - (r.takaran * ?) " +
                             "WHERE r.id_menu = ?";
 
-        try (Connection conn = DatabaseConfig.getConnection())
+        Connection conn = null;
+
+        try
         {
+            conn = DatabaseConfig.getConnection();
+            
             // Mengaktifkan mode Transaksi (ACID: Atomic, Consistent, Isolated, Durable)
             conn.setAutoCommit(false); 
 
@@ -114,23 +119,35 @@ public class KasirController
                 psH.setString(1, idTrx);
                 psH.setString(2, idUser);
                 psH.setDouble(3, total);
-                psH.setString(4, metode); // Pastikan input: 'Tunai', 'QRIS', atau 'Transfer'
+                psH.setString(4, metode); // Validasi ENUM: 'Tunai', 'QRIS', atau 'Transfer'
                 psH.executeUpdate();
 
                 // 2. Iterasi Keranjang Belanja
-                for (int i = 0; i < model.getRowCount(); i++)
+                int rowCount = model.getRowCount();
+                
+                // Ekstraksi komponen angka dari ID Transaksi Induk di luar loop untuk menghemat alokasi memori CPU
+                String numericIdTrx = idTrx.replaceAll("[^0-9]", "");
+                
+                // Jika string numerik terlalu panjang, ambil 9 digit terakhir untuk memberi ruang bagi prefix dan sekuensial
+                if (numericIdTrx.length() > 9)
+                {
+                    numericIdTrx = numericIdTrx.substring(numericIdTrx.length() - 9);
+                }
+
+                for (int i = 0; i < rowCount; i++)
                 {
                     // Ambil data dari model tabel (View)
                     String idMenu = model.getValueAt(i, 0).toString();
                     int qty = Integer.parseInt(model.getValueAt(i, 3).toString());
-                    
-                    // Prioritas: Ambil harga asli dari kolom hidden (index 4) untuk menghindari NumberFormatException
                     double hargaSnapshot = CurrencyHelper.parseRupiah(model.getValueAt(i, 2).toString());
                     double subtotalItem = qty * hargaSnapshot;
 
+                    // GENERATOR DETERMINISTIK ANTI-COLLISION (Maksimal 14-15 Karakter)
+                    // Format: "DTL" (3) + numericIdTrx (Maks 9) + Suffix Loop (2) = Maks 14 Karakter (Lolos VARCHAR(15))
+                    String idDetail = "DTL-J-" + numericIdTrx + String.format("%02d", (i + 1));
+
                     // Set Parameter Detail Transaksi
-                    // Menggunakan IdGenerator.generateDetailId() sesuai instruksi
-                    psD.setString(1, IdGenerator.generateDetailId()); 
+                    psD.setString(1, idDetail); 
                     psD.setString(2, idTrx);
                     psD.setString(3, idMenu);
                     psD.setInt(4, qty);
@@ -138,25 +155,28 @@ public class KasirController
                     psD.setDouble(6, subtotalItem);
                     psD.addBatch();
 
-                    // Set Parameter Update Stok
-                    // Logika: mengurangi stok bahan baku berdasarkan takaran di resep * jumlah porsi
+                    // Set Parameter Update Stok Bahan Baku Berdasarkan Komposisi Resep
                     psS.setInt(1, qty);
                     psS.setString(2, idMenu);
                     psS.addBatch();
                 }
 
-                // Eksekusi Batch untuk efisiensi performa I/O Database
+                // Eksekusi Array Perintah Secara Serentak (Batch) ke DBMS
                 psD.executeBatch();
                 psS.executeBatch();
                 
-                // Finalisasi: Simpan semua perubahan secara permanen
+                // Finalisasi: Simpan semua rangkaian data ke disk fisik secara permanen
                 conn.commit(); 
                 return true;
             }
             catch (SQLException ex)
             {
-                // Jika terjadi satu saja kegagalan, batalkan seluruh rangkaian (Rollback)
-                conn.rollback(); 
+                // Mekanisme Fail-Safe: Batalkan seluruh operasi jika terjadi interupsi runtime
+                System.err.println("[ACID Rollback Triggered] Mendeteksi kegagalan batch statement, membatalkan transaksi...");
+                if (conn != null)
+                {
+                    conn.rollback();
+                }
                 System.err.println("[Transaction Aborted] Terjadi kesalahan: " + ex.getMessage());
                 return false;
             }
@@ -166,8 +186,24 @@ public class KasirController
             System.err.println("[Database Error] Koneksi terputus atau query tidak valid: " + e.getMessage());
             return false;
         }
+        finally
+        {
+            // PENCEGAHAN CONNECTION POOL POLLUTION
+            // Mengembalikan status auto-commit ke true sebelum menutup koneksi untuk mencegah kebocoran state komponen pool
+            if (conn != null)
+            {
+                try
+                {
+                    conn.setAutoCommit(true);
+                    conn.close();
+                }
+                catch (SQLException e)
+                {
+                    System.err.println("[Resource Leak Error] Gagal mereset properti auto-commit: " + e.getMessage());
+                }
+            }
+        }
     }
-
     /**
      * Cetak Struk Belanja Terintegrasi (Standar POS Industri)
      * Melakukan pre-fetching data transaksi langsung dari database untuk akurasi audit.

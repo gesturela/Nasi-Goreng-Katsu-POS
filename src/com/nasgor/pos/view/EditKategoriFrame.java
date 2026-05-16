@@ -128,13 +128,13 @@ public class EditKategoriFrame extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonBatalEditBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalEditBahanActionPerformed
-        // TODO add your handling code here:
+        
 
         this.dispose();
     }//GEN-LAST:event_buttonBatalEditBahanActionPerformed
 
     private void buttonSimpanEditBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanEditBahanActionPerformed
-        // TODO add your handling code here:
+        
         
         String idKategori = inputIdBahan.getText();
         String namaKategori = inputNamaBahan.getText();

@@ -29,6 +29,9 @@ import org.jfree.chart.plot.PlotOrientation;
 import org.jfree.data.category.DefaultCategoryDataset;
 import org.jfree.data.general.DefaultPieDataset;
 
+//TableRowSorter
+import javax.swing.RowFilter;
+import javax.swing.table.TableRowSorter;
 /*
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
@@ -47,6 +50,9 @@ public class DashboardFrame extends javax.swing.JFrame {
 
     public DashboardFrame() {
         initComponents();
+
+        labelUsername.setText(UserSession.getNamaLengkap());
+        labelUserRole.setText("Role " + UserSession.getRole());
     }
 
     public void setupAnalisisKeuanganFrame()
@@ -1451,6 +1457,14 @@ public class DashboardFrame extends javax.swing.JFrame {
     private void initComponents() {
         java.awt.GridBagConstraints gridBagConstraints;
 
+        jPanel67 = new javax.swing.JPanel();
+        jLabel84 = new javax.swing.JLabel();
+        jLabel86 = new javax.swing.JLabel();
+        jLabel88 = new javax.swing.JLabel();
+        labelUsername = new javax.swing.JLabel();
+        buttonLogout = new javax.swing.JButton();
+        labelUserRole = new javax.swing.JLabel();
+        jLabel98 = new javax.swing.JLabel();
         jTabbedPane1 = new javax.swing.JTabbedPane();
         NavigasiMaster = new javax.swing.JPanel();
         tabbedMaster = new javax.swing.JTabbedPane();
@@ -1473,6 +1487,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel39 = new javax.swing.JPanel();
         jScrollPane10 = new javax.swing.JScrollPane();
         tableMasterBahan = new javax.swing.JTable();
+        inputCariBahan = new javax.swing.JTextField();
+        buttonClearCariBahan = new javax.swing.JButton();
         jPanel1 = new javax.swing.JPanel();
         KategoriPanel = new javax.swing.JPanel();
         jPanel29 = new javax.swing.JPanel();
@@ -1487,6 +1503,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel32 = new javax.swing.JPanel();
         jScrollPane5 = new javax.swing.JScrollPane();
         tableMasterKategori = new javax.swing.JTable();
+        inputCariKategori = new javax.swing.JTextField();
+        buttonClearCariKategori = new javax.swing.JButton();
         MenuPanel = new javax.swing.JPanel();
         jPanel23 = new javax.swing.JPanel();
         jLabel22 = new javax.swing.JLabel();
@@ -1506,6 +1524,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel28 = new javax.swing.JPanel();
         jScrollPane6 = new javax.swing.JScrollPane();
         tableMasterMenu = new javax.swing.JTable();
+        buttonClearCariMenu = new javax.swing.JButton();
+        inputCariMenu = new javax.swing.JTextField();
         ResepPanel = new javax.swing.JPanel();
         jPanel18 = new javax.swing.JPanel();
         jLabel39 = new javax.swing.JLabel();
@@ -1516,6 +1536,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel19 = new javax.swing.JPanel();
         jScrollPane9 = new javax.swing.JScrollPane();
         tableMasterResep = new javax.swing.JTable();
+        buttonClearCariReset = new javax.swing.JButton();
+        inputCariResep = new javax.swing.JTextField();
         jPanel20 = new javax.swing.JPanel();
         jLabel41 = new javax.swing.JLabel();
         labelTotalResep = new javax.swing.JLabel();
@@ -1541,6 +1563,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel12 = new javax.swing.JPanel();
         jScrollPane7 = new javax.swing.JScrollPane();
         tableMasterSupplier = new javax.swing.JTable();
+        inputClearCariSupplier = new javax.swing.JButton();
+        inputCariSupplier = new javax.swing.JTextField();
         jPanel25 = new javax.swing.JPanel();
         jLabel29 = new javax.swing.JLabel();
         labelTotalNilaiPengadaan = new javax.swing.JLabel();
@@ -1566,9 +1590,11 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel17 = new javax.swing.JPanel();
         jScrollPane8 = new javax.swing.JScrollPane();
         tableMasterUser = new javax.swing.JTable();
+        buttonClearCariUsername = new javax.swing.JButton();
+        inputCariUsername = new javax.swing.JTextField();
         NavigasiTransaksi = new javax.swing.JPanel();
         tabbedTransaksi = new javax.swing.JTabbedPane();
-        TransaksiPanel = new javax.swing.JPanel();
+        KasirPanel = new javax.swing.JPanel();
         jPanel9 = new javax.swing.JPanel();
         jLabel15 = new javax.swing.JLabel();
         jScrollPane3 = new javax.swing.JScrollPane();
@@ -1596,7 +1622,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         inputProsesKembalian = new javax.swing.JTextField();
         jLabel65 = new javax.swing.JLabel();
         inputProsesTotalPembayaran = new javax.swing.JTextField();
-        jPanel33 = new javax.swing.JPanel();
+        RestockPanel = new javax.swing.JPanel();
         jPanel75 = new javax.swing.JPanel();
         jLabel36 = new javax.swing.JLabel();
         labelRestockDibawahMinimum = new javax.swing.JLabel();
@@ -1730,7 +1756,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jLabel79 = new javax.swing.JLabel();
         jScrollPane17 = new javax.swing.JScrollPane();
         tableDetailItemPembelian = new javax.swing.JTable();
-        AnalisisKeuangan = new javax.swing.JPanel();
+        LaporanAnalisisKeuangan = new javax.swing.JPanel();
         jLabel80 = new javax.swing.JLabel();
         jPanel59 = new javax.swing.JPanel();
         jLabel81 = new javax.swing.JLabel();
@@ -1765,6 +1791,87 @@ public class DashboardFrame extends javax.swing.JFrame {
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         getContentPane().setLayout(new java.awt.GridBagLayout());
 
+        jPanel67.setBackground(new java.awt.Color(192, 57, 43));
+        jPanel67.setLayout(new java.awt.GridBagLayout());
+
+        jLabel84.setIcon(new javax.swing.ImageIcon(getClass().getResource("/com/nasgor/pos/resources/icons/restaurant_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.png"))); // NOI18N
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridheight = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel67.add(jLabel84, gridBagConstraints);
+
+        jLabel86.setBackground(new java.awt.Color(255, 255, 255));
+        jLabel86.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        jLabel86.setForeground(new java.awt.Color(255, 255, 255));
+        jLabel86.setText("NASI GORENG KATSU");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 0, 10);
+        jPanel67.add(jLabel86, gridBagConstraints);
+
+        jLabel88.setBackground(new java.awt.Color(204, 204, 204));
+        jLabel88.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel88.setForeground(new java.awt.Color(204, 204, 204));
+        jLabel88.setText("Point of Sale & Inventory Management System");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(0, 10, 10, 10);
+        jPanel67.add(jLabel88, gridBagConstraints);
+
+        labelUsername.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        labelUsername.setForeground(new java.awt.Color(255, 255, 255));
+        labelUsername.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        labelUsername.setText("Alee Wongka");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 4;
+        gridBagConstraints.gridheight = java.awt.GridBagConstraints.RELATIVE;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.insets = new java.awt.Insets(10, 0, 0, 0);
+        jPanel67.add(labelUsername, gridBagConstraints);
+
+        buttonLogout.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        buttonLogout.setText("Logout");
+        buttonLogout.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonLogoutActionPerformed(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 5;
+        gridBagConstraints.gridheight = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel67.add(buttonLogout, gridBagConstraints);
+
+        labelUserRole.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        labelUserRole.setForeground(new java.awt.Color(255, 255, 255));
+        labelUserRole.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        labelUserRole.setText("Role Admin");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 4;
+        gridBagConstraints.gridheight = java.awt.GridBagConstraints.RELATIVE;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.insets = new java.awt.Insets(0, 0, 10, 0);
+        jPanel67.add(labelUserRole, gridBagConstraints);
+
+        jLabel98.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        jLabel98.setIcon(new javax.swing.ImageIcon(getClass().getResource("/com/nasgor/pos/resources/icons/account_circle_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.png"))); // NOI18N
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridheight = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.insets = new java.awt.Insets(10, 0, 10, 10);
+        jPanel67.add(jLabel98, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        getContentPane().add(jPanel67, gridBagConstraints);
+
         jTabbedPane1.setTabPlacement(javax.swing.JTabbedPane.LEFT);
         jTabbedPane1.setFocusable(false);
         jTabbedPane1.setPreferredSize(new java.awt.Dimension(800, 600));
@@ -1785,7 +1892,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel34.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel34.setLayout(new java.awt.GridBagLayout());
 
-        jLabel58.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
+        jLabel58.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         jLabel58.setText("MANAJEMEN BAHAN BAKU");
         jLabel58.setMaximumSize(new java.awt.Dimension(138, 32));
         jLabel58.setMinimumSize(new java.awt.Dimension(138, 32));
@@ -1795,7 +1902,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.gridy = 0;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel34.add(jLabel58, gridBagConstraints);
 
@@ -1808,7 +1914,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel34.add(jLabel59, gridBagConstraints);
 
@@ -1827,7 +1932,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.gridwidth = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel34.add(button_editBahan, gridBagConstraints);
 
@@ -1845,7 +1949,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.gridy = 0;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel34.add(button_hapusBahan, gridBagConstraints);
 
@@ -1863,7 +1966,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.gridy = 0;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel34.add(button_tambahBahan, gridBagConstraints);
 
@@ -1992,11 +2094,50 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
 
         gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel39.add(jScrollPane10, gridBagConstraints);
+
+        inputCariBahan.setForeground(java.awt.Color.gray);
+        inputCariBahan.setText("Masukkan kata pencarian...");
+        inputCariBahan.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent evt) {
+                inputCariBahanFocusGained(evt);
+            }
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                inputCariBahanFocusLost(evt);
+            }
+        });
+        inputCariBahan.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                inputCariBahanKeyReleased(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.gridheight = java.awt.GridBagConstraints.RELATIVE;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 0.5;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel39.add(inputCariBahan, gridBagConstraints);
+
+        buttonClearCariBahan.setText("Clear");
+        buttonClearCariBahan.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonClearCariBahanActionPerformed(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel39.add(buttonClearCariBahan, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
@@ -2024,7 +2165,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel29.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel29.setLayout(new java.awt.GridBagLayout());
 
-        jLabel20.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
+        jLabel20.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         jLabel20.setText("KATEGORI PRODUK");
         jLabel20.setMaximumSize(new java.awt.Dimension(138, 32));
         jLabel20.setMinimumSize(new java.awt.Dimension(138, 32));
@@ -2165,11 +2306,50 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
 
         gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel32.add(jScrollPane5, gridBagConstraints);
+
+        inputCariKategori.setForeground(java.awt.Color.gray);
+        inputCariKategori.setText("Masukkan kata pencarian...");
+        inputCariKategori.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent evt) {
+                inputCariKategoriFocusGained(evt);
+            }
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                inputCariKategoriFocusLost(evt);
+            }
+        });
+        inputCariKategori.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                inputCariKategoriKeyReleased(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 0.5;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel32.add(inputCariKategori, gridBagConstraints);
+
+        buttonClearCariKategori.setText("Clear");
+        buttonClearCariKategori.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonClearCariKategoriActionPerformed(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel32.add(buttonClearCariKategori, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
@@ -2187,7 +2367,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel23.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel23.setLayout(new java.awt.GridBagLayout());
 
-        jLabel22.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
+        jLabel22.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         jLabel22.setText("DAFTAR MENU HIDANGAN");
         jLabel22.setMaximumSize(new java.awt.Dimension(138, 32));
         jLabel22.setMinimumSize(new java.awt.Dimension(138, 32));
@@ -2385,11 +2565,50 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
 
         gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel28.add(jScrollPane6, gridBagConstraints);
+
+        buttonClearCariMenu.setText("Clear");
+        buttonClearCariMenu.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonClearCariMenuActionPerformed(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel28.add(buttonClearCariMenu, gridBagConstraints);
+
+        inputCariMenu.setForeground(java.awt.Color.gray);
+        inputCariMenu.setText("Masukkan kata pencarian...");
+        inputCariMenu.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent evt) {
+                inputCariMenuFocusGained(evt);
+            }
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                inputCariMenuFocusLost(evt);
+            }
+        });
+        inputCariMenu.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                inputCariMenuKeyReleased(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 0.5;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel28.add(inputCariMenu, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
@@ -2407,7 +2626,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel18.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel18.setLayout(new java.awt.GridBagLayout());
 
-        jLabel39.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
+        jLabel39.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         jLabel39.setText("FORMULA & RESEP MASAKAN");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -2512,11 +2731,50 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
 
         gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel19.add(jScrollPane9, gridBagConstraints);
+
+        buttonClearCariReset.setText("Clear");
+        buttonClearCariReset.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonClearCariResetActionPerformed(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel19.add(buttonClearCariReset, gridBagConstraints);
+
+        inputCariResep.setForeground(java.awt.Color.gray);
+        inputCariResep.setText("Masukkan kata pencarian...");
+        inputCariResep.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent evt) {
+                inputCariResepFocusGained(evt);
+            }
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                inputCariResepFocusLost(evt);
+            }
+        });
+        inputCariResep.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                inputCariResepKeyReleased(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 0.5;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel19.add(inputCariResep, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
@@ -2618,7 +2876,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel8.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel8.setLayout(new java.awt.GridBagLayout());
 
-        jLabel25.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
+        jLabel25.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         jLabel25.setText("DATA MITRA SUPPLIER");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -2772,13 +3030,50 @@ public class DashboardFrame extends javax.swing.JFrame {
         jScrollPane7.setViewportView(tableMasterSupplier);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 0;
-        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel12.add(jScrollPane7, gridBagConstraints);
+
+        inputClearCariSupplier.setText("Clear");
+        inputClearCariSupplier.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                inputClearCariSupplierActionPerformed(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel12.add(inputClearCariSupplier, gridBagConstraints);
+
+        inputCariSupplier.setForeground(java.awt.Color.gray);
+        inputCariSupplier.setText("Masukkan kata pencarian...");
+        inputCariSupplier.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent evt) {
+                inputCariSupplierFocusGained(evt);
+            }
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                inputCariSupplierFocusLost(evt);
+            }
+        });
+        inputCariSupplier.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                inputCariSupplierKeyReleased(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 0.5;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel12.add(inputCariSupplier, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
@@ -2852,7 +3147,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel13.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel13.setLayout(new java.awt.GridBagLayout());
 
-        jLabel31.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
+        jLabel31.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         jLabel31.setText("MANAJEMEN PENGGUNA");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -3040,11 +3335,50 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
 
         gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel17.add(jScrollPane8, gridBagConstraints);
+
+        buttonClearCariUsername.setText("Clear");
+        buttonClearCariUsername.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonClearCariUsernameActionPerformed(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.WEST;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel17.add(buttonClearCariUsername, gridBagConstraints);
+
+        inputCariUsername.setForeground(java.awt.Color.gray);
+        inputCariUsername.setText("Masukkan kata pencarian...");
+        inputCariUsername.addFocusListener(new java.awt.event.FocusAdapter() {
+            public void focusGained(java.awt.event.FocusEvent evt) {
+                inputCariUsernameFocusGained(evt);
+            }
+            public void focusLost(java.awt.event.FocusEvent evt) {
+                inputCariUsernameFocusLost(evt);
+            }
+        });
+        inputCariUsername.addKeyListener(new java.awt.event.KeyAdapter() {
+            public void keyReleased(java.awt.event.KeyEvent evt) {
+                inputCariUsernameKeyReleased(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 0.5;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel17.add(inputCariUsername, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
@@ -3058,6 +3392,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         tabbedMaster.addTab("User", UserPanel);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
@@ -3073,8 +3408,8 @@ public class DashboardFrame extends javax.swing.JFrame {
             }
         });
 
-        TransaksiPanel.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
-        TransaksiPanel.setLayout(new java.awt.GridBagLayout());
+        KasirPanel.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
+        KasirPanel.setLayout(new java.awt.GridBagLayout());
 
         jPanel9.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel9.setLayout(new java.awt.GridBagLayout());
@@ -3196,7 +3531,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        TransaksiPanel.add(jPanel9, gridBagConstraints);
+        KasirPanel.add(jPanel9, gridBagConstraints);
 
         ProsesOrderan.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         ProsesOrderan.setLayout(new java.awt.GridBagLayout());
@@ -3328,13 +3663,14 @@ public class DashboardFrame extends javax.swing.JFrame {
             }
         ) {
             boolean[] canEdit = new boolean [] {
-                true, false, false, false, false
+                false, false, false, false, false
             };
 
             public boolean isCellEditable(int rowIndex, int columnIndex) {
                 return canEdit [columnIndex];
             }
         });
+        tableProsesOrderan.setFocusable(false);
         tableProsesOrderan.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         tableProsesOrderan.getTableHeader().setResizingAllowed(false);
         tableProsesOrderan.getTableHeader().setReorderingAllowed(false);
@@ -3444,11 +3780,11 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        TransaksiPanel.add(ProsesOrderan, gridBagConstraints);
+        KasirPanel.add(ProsesOrderan, gridBagConstraints);
 
-        tabbedTransaksi.addTab("Kasir (Sales)", TransaksiPanel);
+        tabbedTransaksi.addTab("Kasir (Sales)", KasirPanel);
 
-        jPanel33.setLayout(new java.awt.GridBagLayout());
+        RestockPanel.setLayout(new java.awt.GridBagLayout());
 
         jPanel75.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel75.setLayout(new java.awt.GridBagLayout());
@@ -3477,7 +3813,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel33.add(jPanel75, gridBagConstraints);
+        RestockPanel.add(jPanel75, gridBagConstraints);
 
         jPanel76.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel76.setLayout(new java.awt.GridBagLayout());
@@ -3506,7 +3842,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel33.add(jPanel76, gridBagConstraints);
+        RestockPanel.add(jPanel76, gridBagConstraints);
 
         jPanel77.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel77.setLayout(new java.awt.GridBagLayout());
@@ -3535,7 +3871,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel33.add(jPanel77, gridBagConstraints);
+        RestockPanel.add(jPanel77, gridBagConstraints);
 
         jPanel69.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel69.setLayout(new java.awt.GridBagLayout());
@@ -3636,7 +3972,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel33.add(jPanel69, gridBagConstraints);
+        RestockPanel.add(jPanel69, gridBagConstraints);
 
         jPanel74.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel74.setLayout(new java.awt.GridBagLayout());
@@ -3700,7 +4036,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel74.add(checkRestockPilihBahan, gridBagConstraints);
 
-        inputRestockHargaBeliSatuan.setText("Masukkan harga beli");
+        inputRestockHargaBeliSatuan.setText("Masukkan harga");
         inputRestockHargaBeliSatuan.addFocusListener(new java.awt.event.FocusAdapter() {
             public void focusGained(java.awt.event.FocusEvent evt) {
                 inputRestockHargaBeliSatuanFocusGained(evt);
@@ -3837,9 +4173,9 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel33.add(jPanel74, gridBagConstraints);
+        RestockPanel.add(jPanel74, gridBagConstraints);
 
-        tabbedTransaksi.addTab("Restock (Purchase)", jPanel33);
+        tabbedTransaksi.addTab("Restock (Purchase)", RestockPanel);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -3862,7 +4198,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel44.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel44.setLayout(new java.awt.GridBagLayout());
 
-        jLabel1.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
+        jLabel1.setFont(new java.awt.Font("Times New Roman", 1, 14)); // NOI18N
         jLabel1.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         jLabel1.setText("TOTAL OMZET (PENDAPATAN)");
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -3891,7 +4227,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel45.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel45.setLayout(new java.awt.GridBagLayout());
 
-        jLabel2.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
+        jLabel2.setFont(new java.awt.Font("Times New Roman", 1, 14)); // NOI18N
         jLabel2.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         jLabel2.setText("TOTAL TRANSAKSI");
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -3920,7 +4256,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel46.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel46.setLayout(new java.awt.GridBagLayout());
 
-        jLabel3.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
+        jLabel3.setFont(new java.awt.Font("Times New Roman", 1, 14)); // NOI18N
         jLabel3.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         jLabel3.setText("MENU TERLARIS");
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -3949,7 +4285,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel47.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel47.setLayout(new java.awt.GridBagLayout());
 
-        jLabel4.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
+        jLabel4.setFont(new java.awt.Font("Times New Roman", 1, 14)); // NOI18N
         jLabel4.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         jLabel4.setText("RATA-RATA TRANSAKSI (AOV)");
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -3978,8 +4314,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel2.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel2.setLayout(new java.awt.GridBagLayout());
 
-        jLabel5.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
-        jLabel5.setText("LAPORAN PENJUALAN");
+        jLabel5.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        jLabel5.setText("Laporan Penjualan");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
@@ -4022,7 +4358,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel3.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel3.setLayout(new java.awt.GridBagLayout());
 
-        jLabel7.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
+        jLabel7.setFont(new java.awt.Font("Times New Roman", 1, 14)); // NOI18N
         jLabel7.setText("VISUALISASI DATA");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
@@ -4034,7 +4370,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel4.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel4.setLayout(new java.awt.GridBagLayout());
 
-        jLabel8.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
+        jLabel8.setFont(new java.awt.Font("Times New Roman", 1, 14)); // NOI18N
         jLabel8.setText("Line Chart (Tren Penjualan)");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -4060,7 +4396,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel5.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel5.setLayout(new java.awt.GridBagLayout());
 
-        jLabel9.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
+        jLabel9.setFont(new java.awt.Font("Times New Roman", 1, 14)); // NOI18N
         jLabel9.setText("Pie Chart (Kategori Terlaris)");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -4139,7 +4475,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel6.add(jScrollPane1, gridBagConstraints);
 
-        jLabel10.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
+        jLabel10.setFont(new java.awt.Font("Times New Roman", 1, 14)); // NOI18N
         jLabel10.setText("Log Transaksi:");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 0;
@@ -4148,7 +4484,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel6.add(jLabel10, gridBagConstraints);
 
-        jLabel11.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
+        jLabel11.setFont(new java.awt.Font("Times New Roman", 1, 14)); // NOI18N
         jLabel11.setText("Detail Items:");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -4211,7 +4547,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel43.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel43.setLayout(new java.awt.GridBagLayout());
 
-        jLabel12.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel12.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel12.setText("TOTAL JENIS BAHAN");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -4240,7 +4576,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel52.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel52.setLayout(new java.awt.GridBagLayout());
 
-        jLabel14.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel14.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel14.setText("BAHAN STOK KRITIS");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -4269,7 +4605,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel53.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel53.setLayout(new java.awt.GridBagLayout());
 
-        jLabel37.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel37.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel37.setText("TOTAL NILAI ASET");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -4298,7 +4634,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel54.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel54.setLayout(new java.awt.GridBagLayout());
 
-        jLabel46.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel46.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel46.setText("BAHAN PALING CEPAT HABIS");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -4327,7 +4663,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel7.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel7.setLayout(new java.awt.GridBagLayout());
 
-        jLabel68.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel68.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel68.setText("Tabel Inventaris Real-Time");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -4385,7 +4721,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel40.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel40.setLayout(new java.awt.GridBagLayout());
 
-        jLabel69.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel69.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel69.setText("Top 5 Stok Terendah");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -4412,7 +4748,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel41.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel41.setLayout(new java.awt.GridBagLayout());
 
-        jLabel70.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel70.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel70.setText("Komposisi Inventaris Persatuan");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -4439,7 +4775,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel42.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel42.setLayout(new java.awt.GridBagLayout());
 
-        jLabel71.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel71.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel71.setText("Riwayat Stok Masuk");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
@@ -4448,7 +4784,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel42.add(jLabel71, gridBagConstraints);
 
-        jLabel72.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel72.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel72.setText("Riwayat Stok Keluar");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
@@ -4531,7 +4867,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel42.add(jScrollPane16, gridBagConstraints);
 
-        jLabel73.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel73.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel73.setText("Detail Pergerakan Stok");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
@@ -4584,7 +4920,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         LaporanStokInventaris.add(jPanel42, gridBagConstraints);
 
-        jLabel67.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
+        jLabel67.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         jLabel67.setText("Inventori & Stok Report Dashboard");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 0;
@@ -4920,7 +5256,7 @@ public class DashboardFrame extends javax.swing.JFrame {
 
         tabbedLaporan.addTab("Laporan Pembelian", LaporanPembelian);
 
-        AnalisisKeuangan.setLayout(new java.awt.GridBagLayout());
+        LaporanAnalisisKeuangan.setLayout(new java.awt.GridBagLayout());
 
         jLabel80.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
         jLabel80.setText("Financial Audit & Cash Flow Dashboard");
@@ -4929,7 +5265,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        AnalisisKeuangan.add(jLabel80, gridBagConstraints);
+        LaporanAnalisisKeuangan.add(jLabel80, gridBagConstraints);
 
         jPanel59.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel59.setLayout(new java.awt.GridBagLayout());
@@ -4957,9 +5293,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        AnalisisKeuangan.add(jPanel59, gridBagConstraints);
+        LaporanAnalisisKeuangan.add(jPanel59, gridBagConstraints);
 
         jPanel60.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel60.setLayout(new java.awt.GridBagLayout());
@@ -4987,9 +5322,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        AnalisisKeuangan.add(jPanel60, gridBagConstraints);
+        LaporanAnalisisKeuangan.add(jPanel60, gridBagConstraints);
 
         jPanel61.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel61.setLayout(new java.awt.GridBagLayout());
@@ -5017,9 +5351,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        AnalisisKeuangan.add(jPanel61, gridBagConstraints);
+        LaporanAnalisisKeuangan.add(jPanel61, gridBagConstraints);
 
         jPanel62.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel62.setLayout(new java.awt.GridBagLayout());
@@ -5031,8 +5364,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel62.add(jLabel87, gridBagConstraints);
-
-        panelChartMarginKeuntungan.setBackground(new java.awt.Color(255, 0, 0));
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -5045,9 +5376,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        AnalisisKeuangan.add(jPanel62, gridBagConstraints);
+        LaporanAnalisisKeuangan.add(jPanel62, gridBagConstraints);
 
         jPanel63.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel63.setLayout(new java.awt.GridBagLayout());
@@ -5059,8 +5389,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel63.add(jLabel89, gridBagConstraints);
-
-        panelChartIncomeVsExpense.setBackground(new java.awt.Color(255, 0, 0));
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -5076,7 +5404,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        AnalisisKeuangan.add(jPanel63, gridBagConstraints);
+        LaporanAnalisisKeuangan.add(jPanel63, gridBagConstraints);
 
         jPanel64.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel64.setLayout(new java.awt.GridBagLayout());
@@ -5134,7 +5462,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        AnalisisKeuangan.add(jPanel64, gridBagConstraints);
+        LaporanAnalisisKeuangan.add(jPanel64, gridBagConstraints);
 
         jPanel65.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel65.setLayout(new java.awt.GridBagLayout());
@@ -5192,7 +5520,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        AnalisisKeuangan.add(jPanel65, gridBagConstraints);
+        LaporanAnalisisKeuangan.add(jPanel65, gridBagConstraints);
 
         jPanel66.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel66.setLayout(new java.awt.GridBagLayout());
@@ -5205,8 +5533,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel66.add(jLabel95, gridBagConstraints);
-
-        chartPenjualanKasirBulanIni.setBackground(new java.awt.Color(255, 0, 0));
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -5214,8 +5540,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel66.add(chartPenjualanKasirBulanIni, gridBagConstraints);
-
-        panelChartMetodePembayaranTren.setBackground(new java.awt.Color(255, 0, 0));
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 2;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -5248,9 +5572,9 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        AnalisisKeuangan.add(jPanel66, gridBagConstraints);
+        LaporanAnalisisKeuangan.add(jPanel66, gridBagConstraints);
 
-        tabbedLaporan.addTab("Analisis Keuangan & Audit", AnalisisKeuangan);
+        tabbedLaporan.addTab("Analisis Keuangan & Audit", LaporanAnalisisKeuangan);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
@@ -5261,6 +5585,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jTabbedPane1.addTab("Laporan", NavigasiLaporan);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
@@ -5270,7 +5595,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void tabbedMasterStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_tabbedMasterStateChanged
-        // TODO add your handling code here:
+        
         
         int tabIndex = tabbedMaster.getSelectedIndex();
         
@@ -5320,7 +5645,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_tabbedMasterStateChanged
 
     private void button_hapusBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_button_hapusBahanActionPerformed
-        // TODO add your handling code here:
+        
 
         int selectedRow = tableMasterBahan.getSelectedRow();
 
@@ -5363,7 +5688,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_button_hapusBahanActionPerformed
 
     private void button_editBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_button_editBahanActionPerformed
-        // TODO add your handling code here:
+        
         int selectedRow = tableMasterBahan.getSelectedRow();
 
         if (selectedRow == -1) {
@@ -5385,7 +5710,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_button_editBahanActionPerformed
 
     private void button_tambahBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_button_tambahBahanActionPerformed
-        // TODO add your handling code here:
+        
 
         TambahBahanFrame tambahBahanFrame = new TambahBahanFrame(this, true);
         tambahBahanFrame.setLocationRelativeTo(this);
@@ -5394,7 +5719,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_button_tambahBahanActionPerformed
 
     private void tabbedTransaksiStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_tabbedTransaksiStateChanged
-        // TODO add your handling code here:
+        
 
         int tabIndex = tabbedTransaksi.getSelectedIndex();
         System.out.println("[DEBUG] Tab index: " + tabIndex);
@@ -5707,7 +6032,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }
 
     private void toggleButtonTunaiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_toggleButtonTunaiActionPerformed
-        // TODO add your handling code here:
+        
 
         // Pastikan hanya satu toggle button yang aktif
         if (toggleButtonTunai.isSelected())
@@ -5718,7 +6043,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_toggleButtonTunaiActionPerformed
 
     private void toggleButtonQrisActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_toggleButtonQrisActionPerformed
-        // TODO add your handling code here:
+        
         if (toggleButtonQris.isSelected())
         {
             toggleButtonTunai.setSelected(false);
@@ -5727,7 +6052,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_toggleButtonQrisActionPerformed
 
     private void toggleButtonBankActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_toggleButtonBankActionPerformed
-        // TODO add your handling code here:
+        
         if (toggleButtonBank.isSelected())
         {
             toggleButtonTunai.setSelected(false);
@@ -5866,7 +6191,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }
 
     private void inputUangTunaiDiterimaKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputUangTunaiDiterimaKeyReleased
-        // TODO add your handling code here:
+        
 
         // 1. Perbaikan Type Mismatch: parseRupiah mengembalikan double, bukan String
         double uangTunai = CurrencyHelper.parseRupiah(inputUangTunaiDiterima.getText());
@@ -5895,7 +6220,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputUangTunaiDiterimaKeyReleased
 
     private void inputProsesTotalPembayaranKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputProsesTotalPembayaranKeyReleased
-        // TODO add your handling code here:
+        
         // 1. Gunakan double untuk menghindari kehilangan presisi pada angka besar/desimal
         double totalBayar = 0.0;
         DefaultTableModel model = (DefaultTableModel) tableProsesOrderan.getModel();
@@ -5924,7 +6249,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputProsesTotalPembayaranKeyReleased
 
     private void inputUangTunaiDiterimaFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputUangTunaiDiterimaFocusGained
-        // TODO add your handling code here:
+        
         if (inputUangTunaiDiterima.getText().equals("Rp 0"))
         {
             inputUangTunaiDiterima.setText("");
@@ -5932,7 +6257,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputUangTunaiDiterimaFocusGained
 
     private void inputUangTunaiDiterimaFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputUangTunaiDiterimaFocusLost
-        // TODO add your handling code here:
+        
         if (inputUangTunaiDiterima.getText().isEmpty())
         {
             inputUangTunaiDiterima.setText("Rp 0");
@@ -5940,7 +6265,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputUangTunaiDiterimaFocusLost
 
     private void buttonKasirProsesPembayaranActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonKasirProsesPembayaranActionPerformed
-        // TODO add your handling code here:
+        
 
         // ============================================================
         // 1. VALIDASI AWAL
@@ -6037,7 +6362,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonKasirProsesPembayaranActionPerformed
 
     private void buttonEditKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonEditKategoriActionPerformed
-        // TODO add your handling code here:
+        
         int selectedRow = tableMasterKategori.getSelectedRow();
         if (selectedRow == -1) {
             JOptionPane.showMessageDialog(this, "Pilih kategori yang ingin diedit.", "Peringatan", JOptionPane.WARNING_MESSAGE);
@@ -6056,7 +6381,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonEditKategoriActionPerformed
 
     private void buttonTambahKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahKategoriActionPerformed
-        // TODO add your handling code here:
+        
 
         TambahKategoriFrame tambahKategoriFrame = new TambahKategoriFrame(this, true);
         tambahKategoriFrame.setIdKategori(IdGenerator.generatedKategoriId());
@@ -6066,7 +6391,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonTambahKategoriActionPerformed
 
     private void buttonHapusKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonHapusKategoriActionPerformed
-        // TODO add your handling code here:
+        
 
         int selectedRow = tableMasterKategori.getSelectedRow();
 
@@ -6107,7 +6432,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonHapusKategoriActionPerformed
 
     private void buttonEditMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonEditMenuActionPerformed
-        // TODO add your handling code here:
+        
         int selectedRow = tableMasterMenu.getSelectedRow();
         
         if (selectedRow != -1) 
@@ -6153,7 +6478,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonEditMenuActionPerformed
 
     private void buttonHapusMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonHapusMenuActionPerformed
-        // TODO add your handling code here:
+        
 
         int selectedRow = tableMasterMenu.getSelectedRow();
 
@@ -6194,7 +6519,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonHapusMenuActionPerformed
 
     private void buttonTambahMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahMenuActionPerformed
-        // TODO add your handling code here:
+        
 
         TambahMenuFrame tambahMenuFrame = new TambahMenuFrame(this, true);
         tambahMenuFrame.clearKategoriComboBox(); // Pastikan kosong sebelum diisi
@@ -6224,7 +6549,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonTambahMenuActionPerformed
 
     private void buttonHapusResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonHapusResepActionPerformed
-        // TODO add your handling code here:
+        
         int selectedRow = tableMasterResep.getSelectedRow();
 
         if (selectedRow == -1) {
@@ -6263,7 +6588,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonHapusResepActionPerformed
 
     private void buttonEditResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonEditResepActionPerformed
-        // TODO add your handling code here:
+        
 
         int selectedRow = tableMasterResep.getSelectedRow();
             
@@ -6341,7 +6666,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonEditResepActionPerformed
 
     private void buttonTambahResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahResepActionPerformed
-        // TODO add your handling code here:
+        
         this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
         
         try (Connection conn = DatabaseConfig.getConnection()) 
@@ -6402,7 +6727,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonTambahResepActionPerformed
 
     private void buttonHapusSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonHapusSupplierActionPerformed
-        // TODO add your handling code here:
+        
 
         int selectedRow = tableMasterSupplier.getSelectedRow();
         if (selectedRow == -1) {
@@ -6441,7 +6766,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonHapusSupplierActionPerformed
 
     private void buttonTambahSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahSupplierActionPerformed
-        // TODO add your handling code here:
+        
 
         TambahSupplierFrame tambahSupplierFrame = new TambahSupplierFrame(this, true);
         tambahSupplierFrame.setupTambahSupplierFrame(IdGenerator.generateSupplierId());
@@ -6452,7 +6777,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonTambahSupplierActionPerformed
 
     private void buttonEditSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonEditSupplierActionPerformed
-        // TODO add your handling code here:
+        
         int selectedRow = tableMasterSupplier.getSelectedRow();
         if (selectedRow == -1) {
             JOptionPane.showMessageDialog(this, "Pilih supplier yang ingin diedit.", "Peringatan", JOptionPane.WARNING_MESSAGE);
@@ -6473,7 +6798,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonEditSupplierActionPerformed
 
     private void buttonHapusUserActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonHapusUserActionPerformed
-        // TODO add your handling code here:
+        
 
         int selectedRow = tableMasterUser.getSelectedRow();
         if (selectedRow == -1) {
@@ -6512,7 +6837,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonHapusUserActionPerformed
 
     private void buttonEditUserActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonEditUserActionPerformed
-        // TODO add your handling code here:
+        
         int selectedRow = tableMasterUser.getSelectedRow();
 
         if (selectedRow == -1)
@@ -6552,7 +6877,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonEditUserActionPerformed
 
     private void buttonTambahUserActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahUserActionPerformed
-        // TODO add your handling code here:
+        
         TambahUserFrame tambahUserFrame = new TambahUserFrame(this, true);
         tambahUserFrame.setupTambahUserFrame(IdGenerator.generatedUserId());
 
@@ -6562,7 +6887,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonTambahUserActionPerformed
 
     private void labelRestockNoTransaksiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_labelRestockNoTransaksiActionPerformed
-        // TODO add your handling code here:
+        
     }//GEN-LAST:event_labelRestockNoTransaksiActionPerformed
 
     private void buttonRestockSimpanTransaksiActionPerformed(java.awt.event.ActionEvent evt)
@@ -6646,10 +6971,10 @@ public class DashboardFrame extends javax.swing.JFrame {
                 "Database Transaction Failure", 
                 JOptionPane.ERROR_MESSAGE);
         }
-    }//GEN-LAST:event_buttonRestockSimpanTransaksiActionPerformed
+    }                                                            
 
     private void tabbedLaporanStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_tabbedLaporanStateChanged
-        // TODO add your handling code here:
+        
         
         int tabIndex = tabbedLaporan.getSelectedIndex();
         
@@ -6691,7 +7016,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_tabbedLaporanStateChanged
 
     private void tabelLaporanLogTransaksiMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tabelLaporanLogTransaksiMouseClicked
-        // TODO add your handling code here:
+        
         
         // 1. Dapatkan baris yang dipilih dari tabel Master
         int selectedRow = tabelLaporanLogTransaksi.getSelectedRow();
@@ -6751,7 +7076,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_tabelLaporanLogTransaksiMouseClicked
 
     private void tableLogPembelianMouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_tableLogPembelianMouseClicked
-        // TODO add your handling code here:
+        
         
         // 1. Validasi Seleksi Baris
         int selectedRow = tableLogPembelian.getSelectedRow();
@@ -6825,7 +7150,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_tableLogPembelianMouseClicked
 
     private void comboKategoriMenuItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_comboKategoriMenuItemStateChanged
-        // TODO add your handling code here:
+        
 
         // 1. Validasi Status Seleksi
         // Mencegah double-run: hanya eksekusi saat item baru benar-benar dipilih
@@ -6896,7 +7221,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_comboKategoriMenuItemStateChanged
 
     private void inputRestockHargaBeliSatuanFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputRestockHargaBeliSatuanFocusGained
-        // TODO add your handling code here:
+        
         if (inputRestockHargaBeliSatuan.getText().equals("Masukkan harga beli"))
         {
             inputRestockHargaBeliSatuan.setText("");
@@ -6904,14 +7229,14 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputRestockHargaBeliSatuanFocusGained
 
     private void inputRestockHargaBeliSatuanFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputRestockHargaBeliSatuanFocusLost
-        // TODO add your handling code here:
+        
         if (inputRestockHargaBeliSatuan.getText().trim().isEmpty()) {
             inputRestockHargaBeliSatuan.setText("Masukkan harga beli");
         }
     }//GEN-LAST:event_inputRestockHargaBeliSatuanFocusLost
 
     private void inputRestockJumlahFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputRestockJumlahFocusGained
-        // TODO add your handling code here:
+        
         if (inputRestockJumlah.getText().equals("Masukkan jumlah"))
         {
             inputRestockJumlah.setText("");
@@ -6919,14 +7244,14 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputRestockJumlahFocusGained
 
     private void inputRestockJumlahFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputRestockJumlahFocusLost
-        // TODO add your handling code here:
+        
         if (inputRestockJumlah.getText().trim().isEmpty()) {
             inputRestockJumlah.setText("Masukkan jumlah");
         }
     }//GEN-LAST:event_inputRestockJumlahFocusLost
 
     private void checkRestockPilihBahanItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_checkRestockPilihBahanItemStateChanged
-        // TODO add your handling code here:
+        
 
         // 1. STATE VALIDATION
         // Hanya eksekusi logika jika state adalah SELECTED untuk menghindari double-trigger (DESELECTED & SELECTED)
@@ -6993,9 +7318,250 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
     }//GEN-LAST:event_checkRestockPilihBahanItemStateChanged
 
+    private void buttonLogoutActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonLogoutActionPerformed
+        // TODO add your handling code here:
+
+        this.dispose(); // Menutup MainFrame saat logout
+        LoginFrame loginFrame = new LoginFrame();
+        loginFrame.setLocationRelativeTo(null); // Menampilkan LoginFrame di tengah layar
+        loginFrame.setVisible(true);
+    }//GEN-LAST:event_buttonLogoutActionPerformed
+
+    private void inputCariBahanFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariBahanFocusGained
+        // TODO add your handling code here:
+        if (inputCariBahan.getText().equals("Masukkan kata pencarian...")) 
+        {
+            inputCariBahan.setForeground(Color.BLACK);
+            inputCariBahan.setText("");
+        }
+    }//GEN-LAST:event_inputCariBahanFocusGained
+
+    private void inputCariBahanFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariBahanFocusLost
+        // TODO add your handling code here:
+        if (inputCariBahan.getText().isEmpty())
+        {
+            inputCariBahan.setForeground(Color.GRAY);
+            inputCariBahan.setText("Masukkan kata pencarian...");
+        }
+    }//GEN-LAST:event_inputCariBahanFocusLost
+
+    private void inputCariBahanKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariBahanKeyReleased
+        // TODO add your handling code here:
+        
+        String keyword = inputCariBahan.getText().trim();
+        DefaultTableModel model = (DefaultTableModel) tableMasterBahan.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        
+        // Solusi: Mengamankan meta-characters regex menggunakan Pattern.quote()
+        // (?i) tetap dipertahankan di luar quote untuk memastikan pencarian Case-Insensitive
+        String safeRegex = "(?i)" + java.util.regex.Pattern.quote(keyword);
+        
+        sorter.setRowFilter(RowFilter.regexFilter(safeRegex));
+        tableMasterBahan.setRowSorter(sorter);
+    }//GEN-LAST:event_inputCariBahanKeyReleased
+
+    private void buttonClearCariBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariBahanActionPerformed
+        // TODO add your handling code here:
+
+        inputCariBahan.setText("Masukkan kata pencarian...");
+        inputCariBahan.setForeground(Color.GRAY);
+
+        DefaultTableModel model = (DefaultTableModel) tableMasterBahan.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        tableMasterBahan.setRowSorter(sorter);
+    }//GEN-LAST:event_buttonClearCariBahanActionPerformed
+
+    private void inputCariKategoriFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariKategoriFocusGained
+        // TODO add your handling code here:
+
+        if (inputCariKategori.getText().equals("Masukkan kata pencarian...")) 
+        {
+            inputCariKategori.setForeground(Color.BLACK);
+            inputCariKategori.setText("");
+        }
+    }//GEN-LAST:event_inputCariKategoriFocusGained
+
+    private void inputCariKategoriFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariKategoriFocusLost
+        // TODO add your handling code here:
+        if (inputCariKategori.getText().isEmpty())
+        {
+            inputCariKategori.setForeground(Color.GRAY);
+            inputCariKategori.setText("Masukkan kata pencarian...");
+        }
+    }//GEN-LAST:event_inputCariKategoriFocusLost
+
+    private void inputCariKategoriKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariKategoriKeyReleased
+        // TODO add your handling code here:
+        String keyword = inputCariKategori.getText().trim();
+        DefaultTableModel model = (DefaultTableModel) tableMasterKategori.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        String safeRegex = "(?i)" + java.util.regex.Pattern.quote(keyword);
+        sorter.setRowFilter(RowFilter.regexFilter(safeRegex));
+        tableMasterKategori.setRowSorter(sorter);
+    }//GEN-LAST:event_inputCariKategoriKeyReleased
+
+    private void buttonClearCariKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariKategoriActionPerformed
+        // TODO add your handling code here:
+        inputCariKategori.setText("Masukkan kata pencarian...");
+        inputCariKategori.setForeground(Color.GRAY);
+
+        DefaultTableModel model = (DefaultTableModel) tableMasterKategori.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        tableMasterKategori.setRowSorter(sorter);
+    }//GEN-LAST:event_buttonClearCariKategoriActionPerformed
+
+    private void inputCariMenuFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariMenuFocusGained
+        // TODO add your handling code here:
+        if (inputCariMenu.getText().equals("Masukkan kata pencarian...")) 
+        {
+            inputCariMenu.setForeground(Color.BLACK);
+            inputCariMenu.setText("");
+        }
+    }//GEN-LAST:event_inputCariMenuFocusGained
+
+    private void inputCariMenuFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariMenuFocusLost
+        // TODO add your handling code here:
+        if (inputCariMenu.getText().isEmpty())
+        {
+            inputCariMenu.setForeground(Color.GRAY);
+            inputCariMenu.setText("Masukkan kata pencarian...");
+        }
+    }//GEN-LAST:event_inputCariMenuFocusLost
+
+    private void inputCariMenuKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariMenuKeyReleased
+        // TODO add your handling code here:
+        String keyword = inputCariMenu.getText().trim();
+        DefaultTableModel model = (DefaultTableModel) tableMasterMenu.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        String safeRegex = "(?i)" + java.util.regex.Pattern.quote(keyword);
+        sorter.setRowFilter(RowFilter.regexFilter(safeRegex));
+        tableMasterMenu.setRowSorter(sorter);
+    }//GEN-LAST:event_inputCariMenuKeyReleased
+
+    private void buttonClearCariMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariMenuActionPerformed
+        // TODO add your handling code here:
+        inputCariMenu.setText("Masukkan kata pencarian...");
+        inputCariMenu.setForeground(Color.GRAY);
+
+        DefaultTableModel model = (DefaultTableModel) tableMasterMenu.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        tableMasterMenu.setRowSorter(sorter);
+    }//GEN-LAST:event_buttonClearCariMenuActionPerformed
+
+    private void inputCariResepFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariResepFocusGained
+        // TODO add your handling code here:
+        if (inputCariResep.getText().equals("Masukkan kata pencarian...")) 
+        {
+            inputCariResep.setForeground(Color.BLACK);
+            inputCariResep.setText("");
+        }
+    }//GEN-LAST:event_inputCariResepFocusGained
+
+    private void inputCariResepFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariResepFocusLost
+        // TODO add your handling code here:
+        if (inputCariResep.getText().isEmpty())
+        {
+            inputCariResep.setForeground(Color.GRAY);
+            inputCariResep.setText("Masukkan kata pencarian...");
+        }
+    }//GEN-LAST:event_inputCariResepFocusLost
+
+    private void inputCariResepKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariResepKeyReleased
+        // TODO add your handling code here:
+        String keyword = inputCariResep.getText().trim();
+        DefaultTableModel model = (DefaultTableModel) tableMasterResep.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        String safeRegex = "(?i)" + java.util.regex.Pattern.quote(keyword);
+        sorter.setRowFilter(RowFilter.regexFilter(safeRegex));
+        tableMasterResep.setRowSorter(sorter);
+    }//GEN-LAST:event_inputCariResepKeyReleased
+
+    private void buttonClearCariResetActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariResetActionPerformed
+        // TODO add your handling code here:
+        inputCariResep.setText("Masukkan kata pencarian...");
+        inputCariResep.setForeground(Color.GRAY);
+        DefaultTableModel model = (DefaultTableModel) tableMasterResep.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        tableMasterResep.setRowSorter(sorter);
+    }//GEN-LAST:event_buttonClearCariResetActionPerformed
+
+    private void inputCariSupplierFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariSupplierFocusGained
+        // TODO add your handling code here:
+        if (inputCariSupplier.getText().equals("Masukkan kata pencarian...")) 
+        {
+            inputCariSupplier.setForeground(Color.BLACK);
+            inputCariSupplier.setText("");
+        }
+    }//GEN-LAST:event_inputCariSupplierFocusGained
+
+    private void inputCariSupplierFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariSupplierFocusLost
+        // TODO add your handling code here:
+        if (inputCariSupplier.getText().isEmpty())
+        {
+            inputCariSupplier.setForeground(Color.GRAY);
+            inputCariSupplier.setText("Masukkan kata pencarian...");
+        }
+    }//GEN-LAST:event_inputCariSupplierFocusLost
+
+    private void inputCariSupplierKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariSupplierKeyReleased
+        // TODO add your handling code here:
+        String keyword = inputCariSupplier.getText().trim();
+        DefaultTableModel model = (DefaultTableModel) tableMasterSupplier.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        String safeRegex = "(?i)" + java.util.regex.Pattern.quote(keyword);
+        sorter.setRowFilter(RowFilter.regexFilter(safeRegex));
+        tableMasterSupplier.setRowSorter(sorter);
+    }//GEN-LAST:event_inputCariSupplierKeyReleased
+
+    private void inputClearCariSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_inputClearCariSupplierActionPerformed
+        // TODO add your handling code here:
+        inputCariSupplier.setText("Masukkan kata pencarian...");
+        inputCariSupplier.setForeground(Color.GRAY);
+        DefaultTableModel model = (DefaultTableModel) tableMasterSupplier.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        tableMasterSupplier.setRowSorter(sorter);
+    }//GEN-LAST:event_inputClearCariSupplierActionPerformed
+
+    private void inputCariUsernameFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariUsernameFocusGained
+        // TODO add your handling code here:
+        if (inputCariUsername.getText().equals("Masukkan kata pencarian...")) 
+        {
+            inputCariUsername.setForeground(Color.BLACK);
+            inputCariUsername.setText("");
+        }
+    }//GEN-LAST:event_inputCariUsernameFocusGained
+
+    private void inputCariUsernameFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariUsernameFocusLost
+        // TODO add your handling code here:
+        if (inputCariUsername.getText().isEmpty())
+        {
+            inputCariUsername.setForeground(Color.GRAY);
+            inputCariUsername.setText("Masukkan kata pencarian...");
+        }
+    }//GEN-LAST:event_inputCariUsernameFocusLost
+
+    private void inputCariUsernameKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariUsernameKeyReleased
+        // TODO add your handling code here:
+        String keyword = inputCariUsername.getText().trim();
+        DefaultTableModel model = (DefaultTableModel) tableMasterUser.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        String safeRegex = "(?i)" + java.util.regex.Pattern.quote(keyword);
+        sorter.setRowFilter(RowFilter.regexFilter(safeRegex));
+        tableMasterUser.setRowSorter(sorter);
+    }//GEN-LAST:event_inputCariUsernameKeyReleased
+
+    private void buttonClearCariUsernameActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariUsernameActionPerformed
+        // TODO add your handling code here:
+        inputCariUsername.setText("Masukkan kata pencarian...");
+        inputCariUsername.setForeground(Color.GRAY);
+        DefaultTableModel model = (DefaultTableModel) tableMasterUser.getModel();
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        tableMasterUser.setRowSorter(sorter);
+    }//GEN-LAST:event_buttonClearCariUsernameActionPerformed
+
     private void buttonRestockTambahBahanActionPerformed(java.awt.event.ActionEvent evt)
     {
-        // TODO add your handling code here:
+        
         
         // ============================================================
         // 1. DATA ACQUISITION FROM UI COMPONENTS
@@ -7163,9 +7729,10 @@ public class DashboardFrame extends javax.swing.JFrame {
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JPanel AnalisisKeuangan;
     private javax.swing.JPanel BahanPanel;
+    private javax.swing.JPanel KasirPanel;
     private javax.swing.JPanel KategoriPanel;
+    private javax.swing.JPanel LaporanAnalisisKeuangan;
     private javax.swing.JPanel LaporanPembelian;
     private javax.swing.JPanel LaporanPenjualan;
     private javax.swing.JPanel LaporanStokInventaris;
@@ -7175,9 +7742,14 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JPanel NavigasiTransaksi;
     private javax.swing.JPanel ProsesOrderan;
     private javax.swing.JPanel ResepPanel;
+    private javax.swing.JPanel RestockPanel;
     private javax.swing.JPanel SupplierPanel;
-    private javax.swing.JPanel TransaksiPanel;
     private javax.swing.JPanel UserPanel;
+    private javax.swing.JButton buttonClearCariBahan;
+    private javax.swing.JButton buttonClearCariKategori;
+    private javax.swing.JButton buttonClearCariMenu;
+    private javax.swing.JButton buttonClearCariReset;
+    private javax.swing.JButton buttonClearCariUsername;
     private javax.swing.JButton buttonClearPilihMenu;
     private javax.swing.JButton buttonEditKategori;
     private javax.swing.JButton buttonEditMenu;
@@ -7190,6 +7762,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JButton buttonHapusSupplier;
     private javax.swing.JButton buttonHapusUser;
     private javax.swing.JButton buttonKasirProsesPembayaran;
+    private javax.swing.JButton buttonLogout;
     private javax.swing.JButton buttonPilihMenu;
     private javax.swing.JButton buttonProsesKurangiJumlah;
     private javax.swing.JButton buttonProsesTambahJumlah;
@@ -7207,6 +7780,13 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JComboBox<String> checkRestockPilihBahan;
     private javax.swing.JComboBox<String> checkRestockSupplier;
     private javax.swing.JComboBox<String> comboKategoriMenu;
+    private javax.swing.JTextField inputCariBahan;
+    private javax.swing.JTextField inputCariKategori;
+    private javax.swing.JTextField inputCariMenu;
+    private javax.swing.JTextField inputCariResep;
+    private javax.swing.JTextField inputCariSupplier;
+    private javax.swing.JTextField inputCariUsername;
+    private javax.swing.JButton inputClearCariSupplier;
     private javax.swing.JTextField inputProsesKembalian;
     private javax.swing.JTextField inputProsesTotalPembayaran;
     private javax.swing.JTextField inputRestockHargaBeliSatuan;
@@ -7298,8 +7878,11 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel80;
     private javax.swing.JLabel jLabel81;
     private javax.swing.JLabel jLabel83;
+    private javax.swing.JLabel jLabel84;
     private javax.swing.JLabel jLabel85;
+    private javax.swing.JLabel jLabel86;
     private javax.swing.JLabel jLabel87;
+    private javax.swing.JLabel jLabel88;
     private javax.swing.JLabel jLabel89;
     private javax.swing.JLabel jLabel9;
     private javax.swing.JLabel jLabel90;
@@ -7310,6 +7893,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel95;
     private javax.swing.JLabel jLabel96;
     private javax.swing.JLabel jLabel97;
+    private javax.swing.JLabel jLabel98;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel10;
     private javax.swing.JPanel jPanel11;
@@ -7336,7 +7920,6 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JPanel jPanel30;
     private javax.swing.JPanel jPanel31;
     private javax.swing.JPanel jPanel32;
-    private javax.swing.JPanel jPanel33;
     private javax.swing.JPanel jPanel34;
     private javax.swing.JPanel jPanel35;
     private javax.swing.JPanel jPanel36;
@@ -7373,6 +7956,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JPanel jPanel64;
     private javax.swing.JPanel jPanel65;
     private javax.swing.JPanel jPanel66;
+    private javax.swing.JPanel jPanel67;
     private javax.swing.JPanel jPanel69;
     private javax.swing.JPanel jPanel7;
     private javax.swing.JPanel jPanel74;
@@ -7439,6 +8023,8 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel labelTotalSupplier;
     private javax.swing.JLabel labelTotalTransaksiRestok;
     private javax.swing.JLabel labelTotalUser;
+    private javax.swing.JLabel labelUserRole;
+    private javax.swing.JLabel labelUsername;
     private javax.swing.JPanel paneLineChartTrenPenjualan;
     private javax.swing.JPanel panelChartIncomeVsExpense;
     private javax.swing.JPanel panelChartLaporan5StokRendah;

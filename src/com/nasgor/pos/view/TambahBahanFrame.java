@@ -166,12 +166,12 @@ public class TambahBahanFrame extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonBatalTambahBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalTambahBahanActionPerformed
-        // TODO add your handling code here:
+        
         this.dispose();
     }//GEN-LAST:event_buttonBatalTambahBahanActionPerformed
 
     private void buttonTambahBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahBahanActionPerformed
-        // TODO add your handling code here:
+        
         String idBahan = inputIdBahan.getText();
         String namaBahan = inputNamaBahan.getText();
         double stokBahan = Double.parseDouble(inputStokBahan.getText());

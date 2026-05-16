@@ -242,13 +242,13 @@ public class EditResepFrame extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonBatalEditResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalEditResepActionPerformed
-        // TODO add your handling code here:
+        
         this.dispose();
     }//GEN-LAST:event_buttonBatalEditResepActionPerformed
 
 
     private void buttonSimpanEditResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanEditResepActionPerformed
-        // TODO add your handling code here:
+        
                 
         String idResep = inputIdResep.getText();
         String namaMenu = (String) checkNamaMenu.getSelectedItem();

@@ -173,12 +173,12 @@ public class EditSupplierFrame extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonBatalEditSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalEditSupplierActionPerformed
-        // TODO add your handling code here:
+        
         this.dispose();
     }//GEN-LAST:event_buttonBatalEditSupplierActionPerformed
 
     private void buttonSimpanEditSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanEditSupplierActionPerformed
-        // TODO add your handling code here:
+        
         String id = inputIdSupplier.getText();
         String nama = inputNamaSupplier.getText();
         String alamat = inputAlamatSupplier.getText();

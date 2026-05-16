@@ -217,7 +217,7 @@ public class TambahResepFrame extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonTambahResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahResepActionPerformed
-        // TODO add your handling code here:
+        
         
         // 1. Ekstraksi dan Pembersihan Input
         String idResep = inputIdResep.getText().trim();
@@ -289,7 +289,7 @@ public class TambahResepFrame extends javax.swing.JDialog {
     }//GEN-LAST:event_buttonTambahResepActionPerformed
 
     private void buttonBatalEditResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalEditResepActionPerformed
-        // TODO add your handling code here:
+        
         this.dispose();
     }//GEN-LAST:event_buttonBatalEditResepActionPerformed
 

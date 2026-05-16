@@ -4,7 +4,6 @@
  */
 package com.nasgor.pos.view;
 import com.nasgor.pos.config.DatabaseConfig;
-import com.nasgor.pos.utils.IdGenerator;
 
 import javax.swing.JOptionPane;
 import java.sql.Connection;
@@ -130,12 +129,12 @@ public class TambahKategoriFrame extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonBatalTambahKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalTambahKategoriActionPerformed
-        // TODO add your handling code here:
+        
         this.dispose();
     }//GEN-LAST:event_buttonBatalTambahKategoriActionPerformed
 
     private void buttonTambahKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahKategoriActionPerformed
-        // TODO add your handling code here:
+        
 
         String idKategori = inputIdKategori.getText();
         String namaKategori = inputNamaKategori.getText();

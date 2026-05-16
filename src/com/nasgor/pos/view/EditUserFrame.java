@@ -233,12 +233,12 @@ public class EditUserFrame extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonBatalEditUserActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalEditUserActionPerformed
-        // TODO add your handling code here:
+        
         this.dispose();
     }//GEN-LAST:event_buttonBatalEditUserActionPerformed
 
     private void buttonSimpanEditUserActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanEditUserActionPerformed
-        // TODO add your handling code here:
+        
         
         // 1. Ambil dan Sanitasi Data
         String idUser = inputIdUser.getText().trim();
@@ -349,7 +349,7 @@ public class EditUserFrame extends javax.swing.JDialog {
     }//GEN-LAST:event_buttonSimpanEditUserActionPerformed
 
     private void inputPasswordUserFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputPasswordUserFocusGained
-        // TODO add your handling code here:
+        
 
         // Hapus placeholder saat fokus masuk
         if (inputPasswordUser.getText().equals("Diamkan atau ketik '-' jika tidak ingin diubah") || inputPasswordUser.getText().equals("-"))
@@ -359,7 +359,7 @@ public class EditUserFrame extends javax.swing.JDialog {
     }//GEN-LAST:event_inputPasswordUserFocusGained
 
     private void inputPasswordUserFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputPasswordUserFocusLost
-        // TODO add your handling code here:
+        
         // Kembalikan placeholder jika field kosong saat fokus keluar
         if (inputPasswordUser.getText().trim().isEmpty() || inputPasswordUser.getText().equals("-"))
         {

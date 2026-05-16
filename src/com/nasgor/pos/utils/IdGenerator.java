@@ -216,36 +216,7 @@ public class IdGenerator
 
         return String.format("%s%03d", prefix, lastId);
     }
-
-    public static String generateDetailId() 
-    {
-        String datePart = new SimpleDateFormat("yyMMdd").format(new Date());
-        String prefix = "DTL-J-" + datePart + "-";
-        int lastId = 0;
-
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement pst = conn.prepareStatement("SELECT id_detail_transaksi FROM detail_transaksi WHERE id_detail_transaksi LIKE ? ORDER BY id_detail_transaksi DESC LIMIT 1")) 
-        {
-            pst.setString(1, prefix + "%");
-            try (ResultSet rs = pst.executeQuery()) 
-            {
-                if (rs.next()) 
-                {
-                    String id = rs.getString("id_detail_transaksi");
-                    lastId = Integer.parseInt(id.substring(id.lastIndexOf("-") + 1));
-                }
-            }
-            lastId++;
-        } 
-        catch (SQLException | NumberFormatException e) 
-        {
-            System.err.println("[IdGenerator] Error Detail ID: " + e.getMessage());
-            lastId = 1;
-        }
-
-        return String.format("%s%04d", prefix, lastId);
-    }
-
+    
     // =========================================================================
     // SECTION 3: PURCHASING ID GENERATORS (INVENTORY)
     // =========================================================================
@@ -272,34 +243,6 @@ public class IdGenerator
         catch (SQLException | NumberFormatException e) 
         {
             System.err.println("[IdGenerator] Error Pembelian ID: " + e.getMessage());
-            lastId = 1;
-        }
-
-        return String.format("%s%04d", prefix, lastId);
-    }
-
-    public static String generateDetailPembelianId() 
-    {
-        String prefix = "DTL-B-";
-        int lastId = 0;
-
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement pst = conn.prepareStatement("SELECT id_detail_pembelian FROM detail_pembelian WHERE id_detail_pembelian LIKE ? ORDER BY id_detail_pembelian DESC LIMIT 1")) 
-        {
-            pst.setString(1, prefix + "%");
-            try (ResultSet rs = pst.executeQuery()) 
-            {
-                if (rs.next()) 
-                {
-                    String id = rs.getString("id_detail_pembelian");
-                    lastId = Integer.parseInt(id.substring(id.lastIndexOf("-") + 1));
-                }
-            }
-            lastId++;
-        } 
-        catch (SQLException | NumberFormatException e) 
-        {
-            System.err.println("[IdGenerator] Error Detail Pembelian ID: " + e.getMessage());
             lastId = 1;
         }
 

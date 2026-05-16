@@ -117,7 +117,7 @@ public class LoginFrame extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonLoginActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonLoginActionPerformed
-        // TODO add your handling code here:
+        
         
         if(inputUsername.getText().equals("Masukkan username") || String.valueOf(inputPassword.getPassword()).isEmpty())
         {
@@ -159,11 +159,7 @@ public class LoginFrame extends javax.swing.JFrame {
                         UserSession.setUsername(rs.getString("username"));
                         UserSession.setRole(rs.getString("role"));
                         
-                        System.err.println("[DEBUG] Login berhasil!");
-                        System.out.println("[DEBUG] id_user: " + UserSession.getIdUser());
-                        System.out.println("[DEBUG] nama_user: " + UserSession.getNamaLengkap());
-                        System.out.println("[DEBUG] username: " + UserSession.getUsername());
-                        System.out.println("[DEBUG] role: " + UserSession.getRole());
+                        System.err.println("[DEBUG] Login berhasil! ID User: " + UserSession.getIdUser() + ", Nama: " + UserSession.getNamaLengkap() + ", Role: " + UserSession.getRole());
                         
                         JOptionPane.showMessageDialog(this, 
                             "Selamat datang, " + UserSession.getNamaLengkap() + "!", 
@@ -208,12 +204,12 @@ public class LoginFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonLoginActionPerformed
 
     private void inputUsernameActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_inputUsernameActionPerformed
-        // TODO add your handling code here:
+        
         
     }//GEN-LAST:event_inputUsernameActionPerformed
 
     private void inputUsernameFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputUsernameFocusGained
-        // TODO add your handling code here:
+        
         
         if(inputUsername.getText().equals("Masukkan username"))
         {
@@ -223,7 +219,7 @@ public class LoginFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputUsernameFocusGained
 
     private void inputUsernameFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputUsernameFocusLost
-        // TODO add your handling code here:
+        
         if(inputUsername.getText().isEmpty())
         {
             inputUsername.setText("Masukkan username");
@@ -232,7 +228,7 @@ public class LoginFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputUsernameFocusLost
 
     private void inputPasswordFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputPasswordFocusGained
-        // TODO add your handling code here:
+        
         String pass = String.valueOf(inputPassword.getPassword());
         if(pass.equals("Password"))
         {
@@ -242,7 +238,7 @@ public class LoginFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputPasswordFocusGained
 
     private void inputPasswordFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputPasswordFocusLost
-        // TODO add your handling code here:
+        
         String pass = String.valueOf(inputPassword.getPassword());
         
         if(pass.isEmpty())

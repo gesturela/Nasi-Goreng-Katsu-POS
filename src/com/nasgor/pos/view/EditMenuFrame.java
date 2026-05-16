@@ -179,13 +179,13 @@ public class EditMenuFrame extends javax.swing.JDialog {
     }// </editor-fold>//GEN-END:initComponents
 
     private void buttonBatalEditMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalEditMenuActionPerformed
-        // TODO add your handling code here:
+        
 
         this.dispose();
     }//GEN-LAST:event_buttonBatalEditMenuActionPerformed
 
     private void buttonSimpanEditMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanEditMenuActionPerformed
-        // TODO add your handling code here:
+        
 
         // 1. Ambil data dari komponen UI
         String idMenu = inputIdMenu.getText().trim();
