@@ -123,8 +123,8 @@ public class RestockController
                     }
 
                     // SOLUSI: Pembuatan ID Detail secara sekuensial berdasarkan counter loop (i + 1)
-                    // Menghasilkan format unik: DTL-PBL-0011-01, DTL-PBL-0011-02, dst.
-                    String idDetailPembelian = "DTL-" + idPembelian + "-" + String.format("%02d", (i + 1));
+                    // Menghasilkan format unik: DTL-B-00001, DTL-B-00002, dst.
+                    String idDetailPembelian = "DTL-B" + idPembelian + "-" + String.format("%05d", (i + 1));
                     
                     // Safety check batasan panjang VARCHAR(30) sesuai struktur skema detail_pembelian
                     if (idDetailPembelian.length() > 30)

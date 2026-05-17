@@ -16,8 +16,6 @@ import net.sf.jasperreports.engine.JasperPrint;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.JRResultSetDataSource;
 import net.sf.jasperreports.view.JasperViewer;
-import org.mindrot.jbcrypt.BCrypt;
-import com.nasgor.pos.utils.IdGenerator;
 import java.io.InputStream;
 import java.io.FileNotFoundException;
 import javax.swing.JOptionPane;
@@ -109,8 +107,8 @@ public class KasirController
                     double subtotalItem = qty * hargaSnapshot;
 
                     // GENERATOR DETERMINISTIK ANTI-COLLISION (Maksimal 14-15 Karakter)
-                    // Format: "DTL" (3) + numericIdTrx (Maks 9) + Suffix Loop (2) = Maks 14 Karakter (Lolos VARCHAR(15))
-                    String idDetail = "DTL-J-" + numericIdTrx + String.format("%02d", (i + 1));
+                    // Format: "DTL-J-" (6) + Suffix Loop (5) = Maks 11 Karakter (Lolos VARCHAR(15))
+                    String idDetail = "DTL-J-" + String.format("%05d", (i + 1));
 
                     // Set Parameter Detail Transaksi
                     psD.setString(1, idDetail); 

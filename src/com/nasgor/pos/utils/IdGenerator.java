@@ -191,13 +191,13 @@ public class IdGenerator
     public static String generateTransactionId() 
     {
         String datePart = new SimpleDateFormat("yyyyMMdd").format(new Date());
-        String prefix = "TRX-" + datePart + "-";
+        String prefix = "TRX-" + datePart;
         int lastId = 0;
 
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement pst = conn.prepareStatement("SELECT id_transaksi FROM transaksi WHERE id_transaksi LIKE ? ORDER BY id_transaksi DESC LIMIT 1")) 
         {
-            pst.setString(1, prefix + "%");
+            pst.setString(1, prefix + "-%");
             try (ResultSet rs = pst.executeQuery()) 
             {
                 if (rs.next()) 
@@ -214,7 +214,7 @@ public class IdGenerator
             lastId = 1;
         }
 
-        return String.format("%s%03d", prefix, lastId);
+        return String.format("%s-%03d", prefix, lastId);
     }
     
     // =========================================================================
@@ -223,7 +223,8 @@ public class IdGenerator
 
     public static String generatePembelianId() 
     {
-        String prefix = "PBL-";
+        String timePart = new SimpleDateFormat("yyyyMMdd").format(new Date());
+        String prefix = "BELI-" + timePart + "-";
         int lastId = 0;
 
         try (Connection conn = DatabaseConfig.getConnection();
@@ -246,6 +247,6 @@ public class IdGenerator
             lastId = 1;
         }
 
-        return String.format("%s%04d", prefix, lastId);
+        return String.format("%s%03d", prefix, lastId);
     }
 }
