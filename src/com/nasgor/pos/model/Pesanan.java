@@ -116,8 +116,4 @@ public class Pesanan
         this.totalHarga = akumulasi;
         return akumulasi;
     }
-    
-    // Getter Setter untuk ID Pesanan jika diperlukan
-    public String getIdPesanan() { return idPesanan; }
-    public void setIdPesanan(String id) { this.idPesanan = id; }
 }

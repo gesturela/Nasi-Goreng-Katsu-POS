@@ -2,6 +2,7 @@ package com.nasgor.pos.view;
 
 import com.nasgor.pos.controller.RestockController;
 import com.nasgor.pos.controller.KasirController;
+import com.nasgor.pos.controller.LoginController;
 import com.nasgor.pos.model.Pesanan;
 import com.nasgor.pos.config.DatabaseConfig;
 import com.nasgor.pos.utils.CurrencyHelper;
@@ -32,6 +33,7 @@ import org.jfree.data.general.DefaultPieDataset;
 //TableRowSorter
 import javax.swing.RowFilter;
 import javax.swing.table.TableRowSorter;
+
 /*
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
@@ -5682,6 +5684,16 @@ public class DashboardFrame extends javax.swing.JFrame {
                 }
             }
             catch (SQLException e) {
+                if (e.getErrorCode() == 1451) { // Kode error MySQL untuk foreign key constraint
+                    JOptionPane.showMessageDialog(this, 
+                        "Tidak dapat menghapus bahan " + namaBahan + " (" + idBahan + ") karena terikat dalam resep/detail pembelian.",
+                        "Error", 
+                        JOptionPane.ERROR_MESSAGE
+                    );
+                } else {
+                    System.err.println("[Database Error] Gagal menghapus bahan: " + e.getMessage());
+                    JOptionPane.showMessageDialog(this, "Kesalahan Database: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                }
                 JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
             }
         }
@@ -6426,7 +6438,22 @@ public class DashboardFrame extends javax.swing.JFrame {
                 }
             }
             catch (SQLException e) {
-                JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                if (e.getErrorCode() == 1451)
+                {
+                    System.err.println("[Integrity Violation] Gagal menghapus. Data kategori terikat dengan riwayat restock.");
+                    
+                    // Tampilkan feedback informatif ke UI
+                    JOptionPane.showMessageDialog(this, 
+                        "Tidak dapat menghapus kategori " + namaKategori + " karena masih terkait dengan data menu. " +
+                        "Silakan hapus atau ubah kategori pada menu yang terkait terlebih dahulu.", 
+                        "Error Integritas Data", JOptionPane.ERROR_MESSAGE
+                    );
+                }
+                else
+                {
+                    System.err.println("[Database Error] Gagal menghapus kategori: " + e.getMessage());
+                    JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                }
             }
         }
     }//GEN-LAST:event_buttonHapusKategoriActionPerformed
@@ -6513,6 +6540,14 @@ public class DashboardFrame extends javax.swing.JFrame {
                 }
             }
             catch (SQLException e) {
+                if (e.getErrorCode() == 1451)
+                {
+                    JOptionPane.showMessageDialog(this, 
+                        "Tidak dapat menghapus menu " + namaMenu + " (" + idMenu + ") karena terikat dalam resep, kategori atau detail transaksi.", 
+                        "Error", 
+                        JOptionPane.ERROR_MESSAGE
+                    );
+                }
                 JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
             }
         }
@@ -6760,6 +6795,16 @@ public class DashboardFrame extends javax.swing.JFrame {
                 }
             }
             catch (SQLException e) {
+                if(e.getErrorCode() == 1451)
+                {
+                    System.err.println("[Integrity Violation] Gagal menghapus. Data supplier terikat dengan riwayat restock.");
+                    
+                    // Tampilkan feedback informatif ke UI
+                    JOptionPane.showMessageDialog(this, 
+                        "Tidak dapat menghapus supplier " + namaSupplier + " karena masih terkait dengan pembelian bahan. ",
+                        "Error Integritas Data", JOptionPane.ERROR_MESSAGE
+                    );
+                }
                 JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
             }
         }
@@ -6831,6 +6876,13 @@ public class DashboardFrame extends javax.swing.JFrame {
                 }
             }
             catch (SQLException e) {
+                if(e.getErrorCode() == 1451)
+                {
+                    JOptionPane.showMessageDialog(this, 
+                        "Tidak dapat menghapus user " + namaUser + " (" + idUser + ") karena terikat dalam riwayat transaksi penjualan/pembelian. ", 
+                        "Error Integritas Data", JOptionPane.ERROR_MESSAGE
+                    );
+                }
                 JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
             }
         }
@@ -7321,10 +7373,8 @@ public class DashboardFrame extends javax.swing.JFrame {
     private void buttonLogoutActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonLogoutActionPerformed
         // TODO add your handling code here:
 
-        this.dispose(); // Menutup MainFrame saat logout
-        LoginFrame loginFrame = new LoginFrame();
-        loginFrame.setLocationRelativeTo(null); // Menampilkan LoginFrame di tengah layar
-        loginFrame.setVisible(true);
+        LoginController.logout();
+        this.dispose(); // Menutup DashboardFrame saat logout
     }//GEN-LAST:event_buttonLogoutActionPerformed
 
     private void inputCariBahanFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariBahanFocusGained

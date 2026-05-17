@@ -1,17 +1,10 @@
 package com.nasgor.pos.view;
 
 import java.awt.Color;
-
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import javax.swing.JOptionPane;
 
-import com.nasgor.pos.config.DatabaseConfig;
 import com.nasgor.pos.utils.UserSession;
-
-import org.mindrot.jbcrypt.BCrypt;
+import com.nasgor.pos.controller.LoginController;
 
 /*
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
@@ -138,67 +131,28 @@ public class LoginFrame extends javax.swing.JFrame {
             );
             return;
         }
-        String queryString = "SELECT id_user, nama_user, username, password, role FROM user WHERE username = ?";
         
-        try (Connection conn = DatabaseConfig.getConnection(); 
-            PreparedStatement ps = conn.prepareStatement(queryString))
-        {
-            ps.setString(1, inputUsername.getText());
-            
-            try(ResultSet rs = ps.executeQuery())
-            {
-                if(rs.next())
-                {
-                    String passwordHash = rs.getString("password");
-                    String passwordAsli = String.valueOf(inputPassword.getPassword());
-                    
-                    if(BCrypt.checkpw(passwordAsli, passwordHash))
-                    {
-                        UserSession.setIdUser(rs.getString("id_user"));
-                        UserSession.setNamaLengkap(rs.getString("nama_user"));
-                        UserSession.setUsername(rs.getString("username"));
-                        UserSession.setRole(rs.getString("role"));
-                        
-                        System.err.println("[DEBUG] Login berhasil! ID User: " + UserSession.getIdUser() + ", Nama: " + UserSession.getNamaLengkap() + ", Role: " + UserSession.getRole());
-                        
-                        JOptionPane.showMessageDialog(this, 
-                            "Selamat datang, " + UserSession.getNamaLengkap() + "!", 
-                            "Login Sukses",
-                            JOptionPane.INFORMATION_MESSAGE
-                        );
-                        
-                        DashboardFrame dashboardFrame = new DashboardFrame();
-                        
-                        this.dispose();
-                        
-                        dashboardFrame.setVisible(true);
-                        dashboardFrame.setLocationRelativeTo(null);
-                    }
-                    else
-                    {
-                        JOptionPane.showMessageDialog(this, 
-                            "Username/password salah!", 
-                            "Akses Ditolak",
-                            JOptionPane.ERROR_MESSAGE
-                        );
-                    }
-                }
-                else
-                {
-                    JOptionPane.showMessageDialog(this, 
-                        "Username/password salah!", 
-                        "Akses Ditolak", 
-                        JOptionPane.ERROR_MESSAGE
-                    );
-                }
-            }
-        }
-        catch (SQLException e)
-        {
+        String username = inputUsername.getText();
+        String password = String.valueOf(inputPassword.getPassword());
+
+        // Proses login
+        LoginController loginController = new LoginController();
+        boolean success = loginController.login(username, password);
+        if (!success) {
             JOptionPane.showMessageDialog(this, 
-                "Terjadi kesalahan sistem:" + e.getMessage(), 
-                "Error", 
+                "Login gagal! Pastikan username dan password benar.", 
+                "Error",
                 JOptionPane.ERROR_MESSAGE
+            );
+        } else {
+            
+            this.dispose(); // Tutup frame login
+
+            // Login berhasil, frame dashboard sudah ditampilkan oleh controller
+            JOptionPane.showMessageDialog(this, 
+                "Login berhasil! Selamat datang, " + UserSession.getNamaLengkap(), 
+                "Sukses",
+                JOptionPane.INFORMATION_MESSAGE
             );
         }
     }//GEN-LAST:event_buttonLoginActionPerformed

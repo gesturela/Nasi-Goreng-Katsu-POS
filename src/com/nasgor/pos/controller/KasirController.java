@@ -40,40 +40,6 @@ public class KasirController
         this.password = password;
     }
 
-    // ==========================================
-    // 2. METHOD UTAMA (Controller Logic)
-    // ==========================================
-
-    /**
-     * + login() : boolean
-     * Verifikasi kredensial menggunakan hashing BCrypt.
-     */
-    public boolean login()
-    {
-        String sql = "SELECT password FROM user WHERE username = ?";
-        
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql))
-        {
-            ps.setString(1, this.username);
-            
-            try (ResultSet rs = ps.executeQuery())
-            {
-                if (rs.next())
-                {
-                    String hashedInDB = rs.getString("password");
-                    // Membandingkan plain text dari UI dengan hash di DB
-                    return BCrypt.checkpw(this.password, hashedInDB);
-                }
-            }
-        }
-        catch (SQLException e)
-        {
-            System.err.println("[Auth Error] " + e.getMessage());
-        }
-        return false;
-    }
-
     /**
      * + inputPesanan() : Pesanan
      * Method Factory untuk menginisialisasi objek Pesanan baru.
@@ -306,12 +272,4 @@ public class KasirController
             e.printStackTrace();
         }
     }
-
-    // ==========================================
-    // 3. GETTER & SETTER (Enkapsulasi)
-    // ==========================================
-    public String getUsername() { return username; }
-    public void setUsername(String u) { this.username = u; }
-    public String getPassword() { return password; }
-    public void setPassword(String p) { this.password = p; }
 }
