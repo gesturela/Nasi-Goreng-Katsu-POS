@@ -32,18 +32,18 @@ public class LoginController {
                     if (UserSession.getRole().equalsIgnoreCase("Admin")) {
 
                         // Tampilkan menu admin
-                        DashboardFrame dashboard = new DashboardFrame();
-                        dashboard.setSize(1280, 720);
-                        dashboard.setVisible(true);
-                        dashboard.setLocationRelativeTo(null);
+                        DashboardFrame dashboardFrame = new DashboardFrame();
+                        dashboardFrame.setSize(1280, 1024);
+                        dashboardFrame.setLocationRelativeTo(null);
+                        dashboardFrame.setVisible(true);
 
                     } else if (UserSession.getRole().equalsIgnoreCase("Kasir")) {
 
                         // Tampilkan menu kasir
-                        DashboardFrame dashboard = new DashboardFrame();
-                        dashboard.setSize(1280, 720);
-                        dashboard.setVisible(true);
-                        dashboard.setLocationRelativeTo(null);
+                        DashboardFrame dashboardFrame = new DashboardFrame();
+                        dashboardFrame.setSize(1280, 1024);
+                        dashboardFrame.setLocationRelativeTo(null);
+                        dashboardFrame.setVisible(true);
                     }
                     else {
                         // Tampilkan menu default atau error

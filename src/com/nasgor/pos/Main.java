@@ -66,11 +66,9 @@ public class Main {
                             // 1. Instansiasi objek tunggal di dalam EDT
                         DashboardFrame dashboardFrame = new DashboardFrame();
                         
-                        // Size 1280x720 sudah cukup untuk menampilkan semua menu tanpa perlu scroll
-                        dashboardFrame.setSize(1280, 720);
-                        
-                        dashboardFrame.setVisible(true);
+                        dashboardFrame.setSize(1280, 1024);
                         dashboardFrame.setLocationRelativeTo(null);
+                        dashboardFrame.setVisible(true);
                     });
                 }
             });
