@@ -3,10 +3,12 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
  */
 package com.nasgor.pos.view;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import com.nasgor.pos.config.DatabaseConfig;
+import com.nasgor.pos.controller.SupplierController;
+import com.nasgor.pos.model.SupplierModel;
+import java.awt.Cursor;
+import java.awt.Window;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 
 /**
  *
@@ -177,35 +179,56 @@ public class EditSupplierFrame extends javax.swing.JDialog {
         this.dispose();
     }//GEN-LAST:event_buttonBatalEditSupplierActionPerformed
 
-    private void buttonSimpanEditSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanEditSupplierActionPerformed
-        
-        String id = inputIdSupplier.getText();
-        String nama = inputNamaSupplier.getText();
-        String alamat = inputAlamatSupplier.getText();
-        String nomorTelepon = inputNomorTelepon.getText();
+    private void buttonSimpanEditSupplierActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonSimpanEditSupplierActionPerformed
 
-        String updateQuery = "UPDATE supplier SET nama_supplier = ?, alamat = ?, no_tlp = ? WHERE id_supplier = ?";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(updateQuery)) {
+        String id = inputIdSupplier.getText().trim();
+        String nama = inputNamaSupplier.getText().trim();
+        String alamat = inputAlamatSupplier.getText().trim();
+        String nomorTelepon = inputNomorTelepon.getText().trim();
 
-            pstmt.setString(1, nama);
-            pstmt.setString(2, alamat);
-            pstmt.setString(3, nomorTelepon);
-            pstmt.setString(4, id);
+        if (id.isEmpty() || nama.isEmpty() || alamat.isEmpty() || nomorTelepon.isEmpty())
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Seluruh field data input supplier tidak boleh kosong!", 
+                "Validasi Gagal", 
+                JOptionPane.WARNING_MESSAGE);
+            return;
+        }
 
-            int affectedRows = pstmt.executeUpdate();
-            if (affectedRows > 0) {
-                javax.swing.JOptionPane.showMessageDialog(this, "Supplier berhasil diperbarui!", "Sukses", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+        SupplierModel supplierEdit = new SupplierModel(id, nama, alamat, nomorTelepon);
+        SupplierController controller = new SupplierController();
 
-                DashboardFrame parentFrame = (DashboardFrame) this.getParent();
-                parentFrame.setupMasterSupplierFrame();
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        boolean isSukses = controller.ubahSupplier(supplierEdit);
+        this.setCursor(Cursor.getDefaultCursor());
 
-                this.dispose();
-            } else {
-                javax.swing.JOptionPane.showMessageDialog(this, "Gagal memperbarui supplier.", "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+        if (isSukses)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Data profil supplier berhasil diperbarui!", 
+                "Sukses", 
+                JOptionPane.INFORMATION_MESSAGE);
+
+            Window parentWindow = SwingUtilities.getWindowAncestor(this);
+            
+            if (parentWindow instanceof DashboardFrame)
+            {
+                ((DashboardFrame) parentWindow).setupMasterSupplierFrame();
             }
-        } catch (SQLException ex) {
-            javax.swing.JOptionPane.showMessageDialog(this, "Terjadi kesalahan saat memperbarui supplier: " + ex.getMessage(), "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+            else if (this.getParent() instanceof DashboardFrame)
+            {
+                ((DashboardFrame) this.getParent()).setupMasterSupplierFrame();
+            }
+
+            this.dispose();
+        }
+        else
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Gagal memperbarui data supplier. Periksa kembali validitas data atau koneksi server database.", 
+                "Error", 
+                JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_buttonSimpanEditSupplierActionPerformed
 

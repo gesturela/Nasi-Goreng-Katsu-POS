@@ -3,12 +3,9 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
  */
 package com.nasgor.pos.view;
-import com.nasgor.pos.config.DatabaseConfig;
-
+import com.nasgor.pos.controller.KategoriController;
+import com.nasgor.pos.model.KategoriModel;
 import javax.swing.JOptionPane;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
 
 /**
  *
@@ -133,34 +130,54 @@ public class TambahKategoriFrame extends javax.swing.JDialog {
         this.dispose();
     }//GEN-LAST:event_buttonBatalTambahKategoriActionPerformed
 
-    private void buttonTambahKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahKategoriActionPerformed
-        
+    private void buttonTambahKategoriActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonTambahKategoriActionPerformed
+        String idKategori = inputIdKategori.getText().trim();
+        String namaKategori = inputNamaKategori.getText().trim();
 
-        String idKategori = inputIdKategori.getText();
-        String namaKategori = inputNamaKategori.getText();
-
-        if (namaKategori.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Nama kategori tidak boleh kosong.", "Error", JOptionPane.ERROR_MESSAGE);
+        if (idKategori.isEmpty() || namaKategori.isEmpty()) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Seluruh field data input tidak boleh kosong.", 
+                "Validasi Gagal", 
+                JOptionPane.WARNING_MESSAGE);
             return;
         }
         
-        String sqlInsert = "INSERT INTO kategori_menu (id_kategori, nama_kategori) VALUES (?, ?)";
+        KategoriModel kategoriBaru = new KategoriModel(idKategori, namaKategori);
+        KategoriController controller = new KategoriController();
 
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sqlInsert)) {
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        boolean isSukses = controller.tambahKategori(kategoriBaru);
+        this.setCursor(java.awt.Cursor.getDefaultCursor());
 
-            pstmt.setString(1, idKategori);
-            pstmt.setString(2, namaKategori);
-            pstmt.executeUpdate();
+        if (isSukses) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Kategori (" + namaKategori + ") berhasil ditambahkan ke sistem.", 
+                "Sukses", 
+                JOptionPane.INFORMATION_MESSAGE);
 
-            JOptionPane.showMessageDialog(this, "Kategori (" + namaKategori + ") berhasil ditambahkan.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
-
-            DashboardFrame dashboard = (DashboardFrame) getParent();
-            dashboard.setupMasterKategoriFrame();
+            java.awt.Window parentWindow = javax.swing.SwingUtilities.getWindowAncestor(this);
             
+            if (parentWindow instanceof DashboardFrame)
+            {
+                ((DashboardFrame) parentWindow).setupMasterKategoriFrame();
+            }
+            else if (this.getParent() instanceof DashboardFrame)
+            {
+                ((DashboardFrame) this.getParent()).setupMasterKategoriFrame();
+            }
+            
+            // Hancurkan alokasi frame dialog dari memori RAM heap secara bersih
             this.dispose();
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this, "Gagal menambahkan kategori: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        } 
+        else 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Gagal menambahkan kategori baru. Silakan periksa log konsol database server.", 
+                "Database Error", 
+                JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_buttonTambahKategoriActionPerformed
 

@@ -5,8 +5,13 @@
 package com.nasgor.pos.view;
 
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 
 import com.nasgor.pos.config.DatabaseConfig;
+import com.nasgor.pos.controller.BahanController;
+import com.nasgor.pos.controller.KategoriController;
+import com.nasgor.pos.model.BahanModel;
+import com.nasgor.pos.model.KategoriModel;
 
 /**
  *
@@ -23,8 +28,8 @@ public class EditKategoriFrame extends javax.swing.JDialog {
     }
 
     public void setupEditKategoriFrame(String idKategori, String namaKategori) {
-        inputIdBahan.setText(idKategori);
-        inputNamaBahan.setText(namaKategori);
+        inputIdKategori.setText(idKategori);
+        inputNamaKategori.setText(namaKategori);
     }
 
     /**
@@ -39,11 +44,11 @@ public class EditKategoriFrame extends javax.swing.JDialog {
 
         jLabel1 = new javax.swing.JLabel();
         jLabel2 = new javax.swing.JLabel();
-        inputIdBahan = new javax.swing.JTextField();
+        inputIdKategori = new javax.swing.JTextField();
         jLabel3 = new javax.swing.JLabel();
-        inputNamaBahan = new javax.swing.JTextField();
-        buttonBatalEditBahan = new javax.swing.JButton();
-        buttonSimpanEditBahan = new javax.swing.JButton();
+        inputNamaKategori = new javax.swing.JTextField();
+        buttonBatalEditKategori = new javax.swing.JButton();
+        buttonSimpanEditKategori = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         getContentPane().setLayout(new java.awt.GridBagLayout());
@@ -68,16 +73,16 @@ public class EditKategoriFrame extends javax.swing.JDialog {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         getContentPane().add(jLabel2, gridBagConstraints);
 
-        inputIdBahan.setEditable(false);
-        inputIdBahan.setBackground(new java.awt.Color(204, 204, 204));
-        inputIdBahan.setFocusable(false);
+        inputIdKategori.setEditable(false);
+        inputIdKategori.setBackground(new java.awt.Color(204, 204, 204));
+        inputIdKategori.setFocusable(false);
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        getContentPane().add(inputIdBahan, gridBagConstraints);
+        getContentPane().add(inputIdKategori, gridBagConstraints);
 
         jLabel3.setText("Nama Kategori");
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -93,12 +98,12 @@ public class EditKategoriFrame extends javax.swing.JDialog {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        getContentPane().add(inputNamaBahan, gridBagConstraints);
+        getContentPane().add(inputNamaKategori, gridBagConstraints);
 
-        buttonBatalEditBahan.setText("Batal");
-        buttonBatalEditBahan.addActionListener(new java.awt.event.ActionListener() {
+        buttonBatalEditKategori.setText("Batal");
+        buttonBatalEditKategori.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                buttonBatalEditBahanActionPerformed(evt);
+                buttonBatalEditKategoriActionPerformed(evt);
             }
         });
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -108,12 +113,12 @@ public class EditKategoriFrame extends javax.swing.JDialog {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        getContentPane().add(buttonBatalEditBahan, gridBagConstraints);
+        getContentPane().add(buttonBatalEditKategori, gridBagConstraints);
 
-        buttonSimpanEditBahan.setText("Simpan");
-        buttonSimpanEditBahan.addActionListener(new java.awt.event.ActionListener() {
+        buttonSimpanEditKategori.setText("Simpan");
+        buttonSimpanEditKategori.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                buttonSimpanEditBahanActionPerformed(evt);
+                buttonSimpanEditKategoriActionPerformed(evt);
             }
         });
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -122,48 +127,66 @@ public class EditKategoriFrame extends javax.swing.JDialog {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        getContentPane().add(buttonSimpanEditBahan, gridBagConstraints);
+        getContentPane().add(buttonSimpanEditKategori, gridBagConstraints);
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
 
-    private void buttonBatalEditBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalEditBahanActionPerformed
-        
-
+    private void buttonBatalEditKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalEditKategoriActionPerformed
+        // TODO add your handling code here:
         this.dispose();
-    }//GEN-LAST:event_buttonBatalEditBahanActionPerformed
+    }//GEN-LAST:event_buttonBatalEditKategoriActionPerformed
 
-    private void buttonSimpanEditBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanEditBahanActionPerformed
-        
-        
-        String idKategori = inputIdBahan.getText();
-        String namaKategori = inputNamaBahan.getText();
+    private void buttonSimpanEditKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanEditKategoriActionPerformed
+        // TODO add your handling code here:
+
+        String idKategori = inputIdKategori.getText();
+        String namaKategori = inputNamaKategori.getText();
 
         if (namaKategori.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Nama kategori tidak boleh kosong", "Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
         
-        String sqlUpdate = "UPDATE kategori_menu SET nama_kategori = ? WHERE id_kategori = ?";
+        KategoriModel kategoriEdit = new KategoriModel(idKategori, namaKategori);
+        KategoriController controller = new KategoriController();
 
-        try {
-            var conn = DatabaseConfig.getConnection();
-            var pstmt = conn.prepareStatement(sqlUpdate);
-            pstmt.setString(1, namaKategori);
-            pstmt.setString(2, idKategori);
-            pstmt.executeUpdate();
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        boolean isSukses = controller.ubahKategori(kategoriEdit);
+        this.setCursor(java.awt.Cursor.getDefaultCursor());
 
-            JOptionPane.showMessageDialog(this, "Kategori (ID: " + idKategori + ") berhasil diupdate", "Success", JOptionPane.INFORMATION_MESSAGE);
-
-            DashboardFrame dashboard = (DashboardFrame) this.getParent();
-            dashboard.setupMasterKategoriFrame();
+        if (isSukses) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Data kategori '" + namaKategori + "' (" + idKategori + ") berhasil diperbarui.", 
+                "Sukses", 
+                JOptionPane.INFORMATION_MESSAGE);
             
+            // CALLBACK SINKRONISASI: Menghindari kegagalan getParent() secara konvensional
+            java.awt.Window parentWindow = SwingUtilities.getWindowAncestor(this);
+            
+            if (parentWindow instanceof DashboardFrame)
+            {
+                ((DashboardFrame) parentWindow).setupMasterKategoriFrame();
+            }
+            else if (this.getParent() instanceof DashboardFrame)
+            {
+                ((DashboardFrame) this.getParent()).setupMasterKategoriFrame();
+            }
+            
+            // Hancurkan alokasi frame dialog dari memori RAM heap secara bersih
             this.dispose();
-        } catch (Exception e) {
-            e.printStackTrace();
-            JOptionPane.showMessageDialog(this, "Gagal mengupdate kategori (ID: " + idKategori + "): " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        } 
+        else 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Gagal memperbarui data kategori. Data tidak ditemukan atau periksa koneksi server database.", 
+                "Error", 
+                JOptionPane.ERROR_MESSAGE);
         }
-    }//GEN-LAST:event_buttonSimpanEditBahanActionPerformed
+
+        this.dispose();
+    }//GEN-LAST:event_buttonSimpanEditKategoriActionPerformed
 
     /**
      * @param args the command line arguments
@@ -209,10 +232,10 @@ public class EditKategoriFrame extends javax.swing.JDialog {
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JButton buttonBatalEditBahan;
-    private javax.swing.JButton buttonSimpanEditBahan;
-    private javax.swing.JTextField inputIdBahan;
-    private javax.swing.JTextField inputNamaBahan;
+    private javax.swing.JButton buttonBatalEditKategori;
+    private javax.swing.JButton buttonSimpanEditKategori;
+    private javax.swing.JTextField inputIdKategori;
+    private javax.swing.JTextField inputNamaKategori;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;
     private javax.swing.JLabel jLabel3;

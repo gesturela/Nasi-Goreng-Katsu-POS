@@ -1,32 +1,19 @@
 package com.nasgor.pos.view;
 
-import com.nasgor.pos.controller.RestockController;
-import com.nasgor.pos.controller.KasirController;
-import com.nasgor.pos.controller.LoginController;
-import com.nasgor.pos.model.Pesanan;
-import com.nasgor.pos.config.DatabaseConfig;
-import com.nasgor.pos.utils.CurrencyHelper;
-import com.nasgor.pos.utils.IdGenerator;
-import com.nasgor.pos.utils.UserSession;
-import com.nasgor.pos.controller.MenuController;
-import com.nasgor.pos.controller.KategoriController;
-import com.nasgor.pos.model.MenuModel;
-import com.nasgor.pos.model.KategoriModel;
-
 import java.awt.Color;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-
-import javax.swing.JOptionPane;
-import javax.swing.table.DefaultTableModel;
-
 import java.time.LocalDate;
+import java.awt.Cursor;
 
 import javax.swing.JDialog;
+import javax.swing.JOptionPane;
+import javax.swing.RowFilter;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
 
-// Chart Libraries
 import org.jfree.chart.ChartFactory;
 import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
@@ -34,9 +21,29 @@ import org.jfree.chart.plot.PlotOrientation;
 import org.jfree.data.category.DefaultCategoryDataset;
 import org.jfree.data.general.DefaultPieDataset;
 
-//TableRowSorter
-import javax.swing.RowFilter;
-import javax.swing.table.TableRowSorter;
+import com.nasgor.pos.config.DatabaseConfig;
+
+import com.nasgor.pos.model.BahanModel;
+import com.nasgor.pos.model.KategoriModel;
+import com.nasgor.pos.model.MenuModel;
+import com.nasgor.pos.model.Pesanan;
+import com.nasgor.pos.model.ResepModel;
+import com.nasgor.pos.model.SupplierModel;
+import com.nasgor.pos.model.UserModel;
+
+import com.nasgor.pos.controller.BahanController;
+import com.nasgor.pos.controller.KasirController;
+import com.nasgor.pos.controller.KategoriController;
+import com.nasgor.pos.controller.LoginController;
+import com.nasgor.pos.controller.MenuController;
+import com.nasgor.pos.controller.ResepController;
+import com.nasgor.pos.controller.RestockController;
+import com.nasgor.pos.controller.SupplierController;
+import com.nasgor.pos.controller.UserController;
+
+import com.nasgor.pos.utils.CurrencyHelper;
+import com.nasgor.pos.utils.IdGenerator;
+import com.nasgor.pos.utils.UserSession;
 
 /*
  * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
@@ -67,7 +74,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         // INISIALISASI STATUS UI
         // Mengunci kursor menjadi mode loading untuk memberikan umpan balik visual
         // ========================================================================
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 
         // ========================================================================
         // BLOK 1: KARTU INDIKATOR (KPI) & GRAFIK MARGIN KEUNTUNGAN (ANTI-CRASH)
@@ -474,12 +481,12 @@ public class DashboardFrame extends javax.swing.JFrame {
         // ========================================================================
         // RESTORE UI STATUS
         // ========================================================================
-        this.setCursor(java.awt.Cursor.getDefaultCursor());
+        this.setCursor(Cursor.getDefaultCursor());
     }
     public void setupLaporanPembelianFrame()
     {
         // 1. Reset UI & Inisialisasi State Awal
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         
         labelTotalPengeluaranBulanIni.setText("Rp 0");
         labelTotalTransaksiRestok.setText("0");
@@ -603,7 +610,7 @@ public class DashboardFrame extends javax.swing.JFrame {
             panelChartTrenPengeluaran.repaint();
             panelChartPengeluaranPersupplier.revalidate();
             panelChartPengeluaranPersupplier.repaint();
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }
     
@@ -613,7 +620,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         // 1. INITIALIZATION & UX PROTECTIVE STATE
         // ========================================================================
         // Ubah kursor menjadi loading untuk memberikan sinyal visual yang responsif
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 
         DefaultTableModel modelRealTime = (DefaultTableModel) tableLaporanInventarisRealTime.getModel(); 
         DefaultTableModel modelMasuk = (DefaultTableModel) tableRiwayatStokMasuk.getModel();
@@ -876,7 +883,7 @@ public class DashboardFrame extends javax.swing.JFrame {
                     panelChartLaporan5StokRendah.repaint();
                     panelChartLaporanKomposisiSatuan.revalidate();
                     panelChartLaporanKomposisiSatuan.repaint();
-                    this.setCursor(java.awt.Cursor.getDefaultCursor());
+                    this.setCursor(Cursor.getDefaultCursor());
                 }
             });
         }).start();
@@ -884,7 +891,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     public void setupLaporanPenjualanFrame() 
     {
         // 1. Inisialisasi UI & Reset State
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         
         labelLaporanTotalOmzet.setText("Rp 0");
         labelLaporanTotalTransaksi.setText("0");
@@ -1019,7 +1026,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         } 
         finally 
         {
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }
 
@@ -1035,7 +1042,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         if (model == null) return;
 
         // Set cursor loading agar user tahu sistem sedang bekerja
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         model.setRowCount(0);
 
         int countHabis = 0;
@@ -1117,7 +1124,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         finally
         {
             // Kembalikan cursor ke normal
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }
     
@@ -1134,7 +1141,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
 
         // Set cursor loading untuk indikasi proses
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         model.setRowCount(0);
 
         // 2. Query SQL (LEFT JOIN agar kategori tanpa menu tetap muncul)
@@ -1177,7 +1184,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         finally
         {
             // Pastikan cursor kembali ke default
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }
 
@@ -1195,7 +1202,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
 
         // Inisialisasi cursor dan reset tabel
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         model.setRowCount(0);
 
         // Variabel akumulator untuk label
@@ -1254,7 +1261,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
         finally
         {
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }
 
@@ -1267,7 +1274,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         DefaultTableModel model = (DefaultTableModel) tableMasterResep.getModel();
         
         // Proteksi UI dan Reset State
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         model.setRowCount(0);
 
         // Query Statistik untuk Label
@@ -1324,7 +1331,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
         finally
         {
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }
 
@@ -1336,7 +1343,7 @@ public class DashboardFrame extends javax.swing.JFrame {
             return;
         }
 
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         model.setRowCount(0);
 
         // 1. Query Utama untuk Tabel (Menggunakan no_tlp sesuai schema)
@@ -1399,7 +1406,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
         finally
         {
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }
 
@@ -1411,7 +1418,7 @@ public class DashboardFrame extends javax.swing.JFrame {
             return;
         }
 
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         model.setRowCount(0);
 
         String sql = "SELECT id_user, nama_user, username, role FROM user ORDER BY id_user ASC";
@@ -1459,7 +1466,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
         finally
         {
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }
 
@@ -1489,7 +1496,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         // ============================================================
         // 2. SINKRONISASI DATA DATABASE (Optimized Batch Execution)
         // ============================================================
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         
         // Query Statistik menggunakan COALESCE mencegah NullPointerException jika data kosong
         String sqlStats = "SELECT " +
@@ -1576,7 +1583,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         finally 
         {
             // Menjamin state cursor kembali normal meskipun terjadi SQL Exception
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }
 
@@ -2220,7 +2227,7 @@ public class DashboardFrame extends javax.swing.JFrame {
                 return canEdit [columnIndex];
             }
         });
-        tableMasterBahan.setCursor(new java.awt.Cursor(java.awt.Cursor.DEFAULT_CURSOR));
+        tableMasterBahan.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
         tableMasterBahan.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         tableMasterBahan.getTableHeader().setResizingAllowed(false);
         tableMasterBahan.getTableHeader().setReorderingAllowed(false);
@@ -5945,14 +5952,16 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
     }//GEN-LAST:event_tabbedMasterStateChanged
 
-    private void button_hapusBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_button_hapusBahanActionPerformed
-        
-
+    private void button_hapusBahanActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_button_hapusBahanActionPerformed
         int selectedRow = tableMasterBahan.getSelectedRow();
 
         if (selectedRow == -1) 
         {
-            JOptionPane.showMessageDialog(this, "Pilih bahan yang ingin dihapus.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, 
+                "Pilih bahan yang ingin dihapus terlebih dahulu.", 
+                "Peringatan", 
+                JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -5962,39 +5971,51 @@ public class DashboardFrame extends javax.swing.JFrame {
         int confirm = JOptionPane.showConfirmDialog(this, 
             "Apakah Anda yakin ingin menghapus bahan " + namaBahan + " (" + idBahan + ")?", 
             "Konfirmasi Hapus Bahan", 
-            JOptionPane.YES_NO_OPTION
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.QUESTION_MESSAGE
         );
 
-        if (confirm == JOptionPane.YES_OPTION) 
+        if (confirm != JOptionPane.YES_OPTION) 
         {
-            String updateQuery = "DELETE FROM bahan WHERE id_bahan = ?";
+            return;
+        }
 
-            try (Connection conn = DatabaseConfig.getConnection(); 
-                PreparedStatement ps = conn.prepareStatement(updateQuery))
-            {
-                ps.setString(1, idBahan);
-                int rowsAffected = ps.executeUpdate();
+        BahanController controller = new BahanController();
 
-                if (rowsAffected > 0) {
-                    JOptionPane.showMessageDialog(this, "Bahan " + namaBahan + " (" + idBahan + ") berhasil dihapus.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
-                    ((DefaultTableModel) tableMasterBahan.getModel()).removeRow(selectedRow);
-                } else {
-                    JOptionPane.showMessageDialog(this, "Gagal menghapus bahan " + namaBahan + " (" + idBahan + ").", "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            }
-            catch (SQLException e) {
-                if (e.getErrorCode() == 1451) { // Kode error MySQL untuk foreign key constraint
-                    JOptionPane.showMessageDialog(this, 
-                        "Tidak dapat menghapus bahan " + namaBahan + " (" + idBahan + ") karena terikat dalam resep/detail pembelian.",
-                        "Error", 
-                        JOptionPane.ERROR_MESSAGE
-                    );
-                } else {
-                    System.err.println("[Database Error] Gagal menghapus bahan: " + e.getMessage());
-                    JOptionPane.showMessageDialog(this, "Kesalahan Database: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                }
-                JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            }
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        int statusCode = controller.hapusBahan(idBahan);
+        this.setCursor(Cursor.getDefaultCursor());
+
+        if (statusCode == 1)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Bahan " + namaBahan + " (" + idBahan + ") berhasil dihapus.", 
+                "Sukses", 
+                JOptionPane.INFORMATION_MESSAGE);
+                
+            int modelRow = tableMasterBahan.convertRowIndexToModel(selectedRow);
+            ((DefaultTableModel) tableMasterBahan.getModel()).removeRow(modelRow);
+        }
+        else if (statusCode == -1)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Tidak dapat menghapus bahan " + namaBahan + " (" + idBahan + ") karena data telah terikat dalam resep atau detail pembelian.", 
+                "Proteksi Integritas Data", 
+                JOptionPane.ERROR_MESSAGE);
+        }
+        else if (statusCode == 0)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Gagal menghapus bahan. Rekord data sudah tidak ditemukan di database.", 
+                "Error", 
+                JOptionPane.ERROR_MESSAGE);
+        }
+        else
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Terjadi kesalahan internal pada koneksi database server server.", 
+                "Database Error", 
+                JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_button_hapusBahanActionPerformed
 
@@ -6021,8 +6042,6 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_button_editBahanActionPerformed
 
     private void button_tambahBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_button_tambahBahanActionPerformed
-        
-
         TambahBahanFrame tambahBahanFrame = new TambahBahanFrame(this, true);
         tambahBahanFrame.setLocationRelativeTo(this);
         tambahBahanFrame.setVisible(true);
@@ -6701,59 +6720,71 @@ public class DashboardFrame extends javax.swing.JFrame {
         tambahKategoriFrame.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
     }//GEN-LAST:event_buttonTambahKategoriActionPerformed
 
-    private void buttonHapusKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonHapusKategoriActionPerformed
-        
-
+    private void buttonHapusKategoriActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonHapusKategoriActionPerformed
         int selectedRow = tableMasterKategori.getSelectedRow();
 
-        if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Pilih kategori yang ingin dihapus.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+        if (selectedRow == -1) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Pilih kategori yang ingin dihapus.", 
+                "Peringatan", 
+                JOptionPane.WARNING_MESSAGE);
             return;
         }
 
         String idKategori = tableMasterKategori.getValueAt(selectedRow, 0).toString();
         String namaKategori = tableMasterKategori.getValueAt(selectedRow, 1).toString();
+        
         int confirm = JOptionPane.showConfirmDialog(this, 
             "Apakah Anda yakin ingin menghapus kategori " + namaKategori + " (" + idKategori + ")?", 
             "Konfirmasi Hapus Kategori", 
-            JOptionPane.YES_NO_OPTION
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.QUESTION_MESSAGE
         );
 
-        if (confirm == JOptionPane.YES_OPTION) 
+        if (confirm != JOptionPane.YES_OPTION) 
         {
-            String updateQuery = "DELETE FROM kategori_menu WHERE id_kategori = ?";
+            return;
+        }
 
-            try (Connection conn = DatabaseConfig.getConnection(); 
-                PreparedStatement ps = conn.prepareStatement(updateQuery))
-            {
-                ps.setString(1, idKategori);
-                int rowsAffected = ps.executeUpdate();
+        KategoriController controller = new KategoriController();
+        
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        int statusCode = controller.hapusKategori(idKategori);
+        this.setCursor(Cursor.getDefaultCursor());
 
-                if (rowsAffected > 0) {
-                    JOptionPane.showMessageDialog(this, "Kategori " + namaKategori + " (" + idKategori + ") berhasil dihapus.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
-                    ((DefaultTableModel) tableMasterKategori.getModel()).removeRow(selectedRow);
-                } else {
-                    JOptionPane.showMessageDialog(this, "Gagal menghapus kategori " + namaKategori + " (" + idKategori + ").", "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            }
-            catch (SQLException e) {
-                if (e.getErrorCode() == 1451)
-                {
-                    System.err.println("[Integrity Violation] Gagal menghapus. Data kategori terikat dengan riwayat restock.");
-                    
-                    // Tampilkan feedback informatif ke UI
-                    JOptionPane.showMessageDialog(this, 
-                        "Tidak dapat menghapus kategori " + namaKategori + " karena masih terkait dengan data menu. " +
-                        "Silakan hapus atau ubah kategori pada menu yang terkait terlebih dahulu.", 
-                        "Error Integritas Data", JOptionPane.ERROR_MESSAGE
-                    );
-                }
-                else
-                {
-                    System.err.println("[Database Error] Gagal menghapus kategori: " + e.getMessage());
-                    JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            }
+        if (statusCode == 1)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Kategori " + namaKategori + " (" + idKategori + ") berhasil dihapus.", 
+                "Sukses", 
+                JOptionPane.INFORMATION_MESSAGE);
+
+            int modelRow = tableMasterKategori.convertRowIndexToModel(selectedRow);
+            ((DefaultTableModel) tableMasterKategori.getModel()).removeRow(modelRow);
+        }
+        else if (statusCode == -1)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Tidak dapat menghapus kategori " + namaKategori + " karena masih terkait dengan data menu.\n" +
+                "Silakan hapus atau ubah kategori pada menu yang terkait terlebih dahulu.", 
+                "Error Integritas Data", 
+                JOptionPane.ERROR_MESSAGE);
+        }
+        else if (statusCode == 0)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Gagal menghapus kategori. Data sudah tidak ditemukan di database.", 
+                "Error", 
+                JOptionPane.ERROR_MESSAGE);
+        }
+        else
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Terjadi kesalahan internal pada koneksi database server.", 
+                "Database Error", 
+                JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_buttonHapusKategoriActionPerformed
 
@@ -6806,8 +6837,6 @@ public class DashboardFrame extends javax.swing.JFrame {
     private void buttonHapusMenuActionPerformed(java.awt.event.ActionEvent evt)
     {//GEN-FIRST:event_buttonHapusMenuActionPerformed
         int selectedRow = tableMasterMenu.getSelectedRow();
-
-        // 1. DEFENSIVE UI VALIDATION
         if (selectedRow == -1) 
         {
             JOptionPane.showMessageDialog(this, 
@@ -6833,14 +6862,12 @@ public class DashboardFrame extends javax.swing.JFrame {
             return;
         }
 
-        // 3. CONTROLLER DELEGATION (TANPA BOOLEAN & TANPA SQL CATCH BLOCK)
         MenuController controller = new MenuController();
         
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         int statusCode = controller.hapusMenu(idMenu);
-        this.setCursor(java.awt.Cursor.getDefaultCursor());
+        this.setCursor(Cursor.getDefaultCursor());
 
-        // 4. EVALUASI STATUS CODE UNTUK FEEDBACK USER
         if (statusCode == 1)
         {
             JOptionPane.showMessageDialog(this, 
@@ -6916,34 +6943,46 @@ public class DashboardFrame extends javax.swing.JFrame {
             JOptionPane.YES_NO_OPTION
         );
 
-        if (confirm == JOptionPane.YES_OPTION) {
-            String deleteQuery = "DELETE FROM resep WHERE id_resep = ?";
+        if(confirm != JOptionPane.YES_OPTION) 
+        {
+            return;
+        }
 
-            try (Connection conn = DatabaseConfig.getConnection(); 
-                PreparedStatement ps = conn.prepareStatement(deleteQuery))
-            {
-                ps.setString(1, idResep);
-                int rowsAffected = ps.executeUpdate();
+        ResepController controller = new ResepController();
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        int statusCode = controller.hapusResep(idResep);
+        this.setCursor(Cursor.getDefaultCursor());
 
-                if (rowsAffected > 0) {
-                    JOptionPane.showMessageDialog(this, "Resep " + namaResep + " (" + idResep + ") berhasil dihapus.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
-                    ((DefaultTableModel) tableMasterResep.getModel()).removeRow(selectedRow);
-                } else {
-                    JOptionPane.showMessageDialog(this, "Gagal menghapus resep " + namaResep + " (" + idResep + ").", "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            }
-            catch (SQLException e) {
-                JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            }
+        if (statusCode == 1) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Resep " + namaResep + " (" + idResep + ") berhasil dihapus.", 
+                "Sukses", 
+                JOptionPane.INFORMATION_MESSAGE);
+            
+            int modelRow = tableMasterResep.convertRowIndexToModel(selectedRow);
+            ((DefaultTableModel) tableMasterResep.getModel()).removeRow(modelRow);
+        } 
+        else if (statusCode == 0) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Gagal menghapus resep. Data sudah tidak ditemukan di database.", 
+                "Error", 
+                JOptionPane.ERROR_MESSAGE);
+        } 
+        else 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Terjadi kesalahan internal pada koneksi database server.", 
+                "Database Error", 
+                JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_buttonHapusResepActionPerformed
 
-    private void buttonEditResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonEditResepActionPerformed
-        
-
+    private void buttonEditResepActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonEditResepActionPerformed
         int selectedRow = tableMasterResep.getSelectedRow();
             
-        // 1. Pengecekan awal baris terpilih
         if (selectedRow == -1) 
         {
             JOptionPane.showMessageDialog(this, 
@@ -6953,36 +6992,29 @@ public class DashboardFrame extends javax.swing.JFrame {
             return;
         }
 
-        // Indikasi Loading
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 
-        try (Connection conn = DatabaseConfig.getConnection()) 
+        try 
         {
             EditResepFrame editResepFrame = new EditResepFrame(this, true);
             editResepFrame.clearComboBoxes();
 
-            // 2. Load Data Referensi (Menu & Bahan)
-            String sqlMenu = "SELECT nama_menu FROM menu ORDER BY nama_menu ASC";
-            try (PreparedStatement ps = conn.prepareStatement(sqlMenu);
-                ResultSet rs = ps.executeQuery()) 
+            MenuController menuController = new MenuController();
+            java.util.List<MenuModel> daftarMenu = menuController.ambilSemuaMenu();
+
+            for (MenuModel menu : daftarMenu) 
             {
-                while (rs.next()) 
-                {
-                    editResepFrame.addMenuToCombo(rs.getString("nama_menu"));
-                }
+                editResepFrame.addMenuToCombo(menu.getNamaMenu());
             }
 
-            String sqlBahan = "SELECT nama_bahan FROM bahan ORDER BY nama_bahan ASC";
-            try (PreparedStatement ps = conn.prepareStatement(sqlBahan);
-                ResultSet rs = ps.executeQuery()) 
+            BahanController bahanController = new BahanController();
+            java.util.List<BahanModel> daftarBahan = bahanController.ambilSemuaBahan();
+            
+            for (BahanModel bahan : daftarBahan) 
             {
-                while (rs.next()) 
-                {
-                    editResepFrame.addBahanToCombo(rs.getString("nama_bahan"));
-                }
+                editResepFrame.addBahanToCombo(bahan.getNamaBahan());
             }
 
-            // 3. Load Daftar Satuan Standar (Hardcoded untuk konsistensi)
             String[] listSatuan = {
                 "Gram (gr)", "Mililiter (ml)", "Butir (btr)", "Pieces (pcs)", "Buah (bh)", "Sendok Makan (sdm)", 
                 "Sendok Teh (sdt)", "Siung (siung)", "Iris (iris)", "Lembar (lbr)", "Batang (btg)", "Bungkus (bks)", "Pack (pack)", "Ruas (ruas)", 
@@ -6994,31 +7026,36 @@ public class DashboardFrame extends javax.swing.JFrame {
                 editResepFrame.addSatuanToCombo(s);
             }
 
-            // 4. Ekstraksi dan Validasi Data dari JTable (Deep Checking)
-            // Gunakan fungsi helper untuk menghindari null string
             String idResep = tableMasterResep.getValueAt(selectedRow, 0) != null ? tableMasterResep.getValueAt(selectedRow, 0).toString() : "";
             String namaMenu = tableMasterResep.getValueAt(selectedRow, 1) != null ? tableMasterResep.getValueAt(selectedRow, 1).toString() : "";
             String namaBahan = tableMasterResep.getValueAt(selectedRow, 2) != null ? tableMasterResep.getValueAt(selectedRow, 2).toString() : "";
             String takaran = tableMasterResep.getValueAt(selectedRow, 3) != null ? tableMasterResep.getValueAt(selectedRow, 3).toString() : "";
             String satuan = tableMasterResep.getValueAt(selectedRow, 4) != null ? tableMasterResep.getValueAt(selectedRow, 4).toString() : "";
 
-            // 5. Eksekusi JDialog
             editResepFrame.setupEditResepFrame(idResep, namaMenu, namaBahan, takaran, satuan);
-
             editResepFrame.setLocationRelativeTo(this);
-            this.setCursor(java.awt.Cursor.getDefaultCursor()); // Reset cursor sebelum tampil
+            
+            editResepFrame.setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
             editResepFrame.setVisible(true);
         } 
-        catch (SQLException e) 
+        catch (Exception e) 
         {
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
-            JOptionPane.showMessageDialog(this, "Kesalahan koneksi database: " + e.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
+            System.err.println("[UI Error] Gagal menginisialisasi Form JDialog Edit Resep: " + e.getMessage());
+            JOptionPane.showMessageDialog(this, 
+                "Terjadi kegagalan sistem internal saat memuat data form:\n" + e.getMessage(), 
+                "System Error", 
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+        finally
+        {
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }//GEN-LAST:event_buttonEditResepActionPerformed
 
     private void buttonTambahResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahResepActionPerformed
         
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         
         try (Connection conn = DatabaseConfig.getConnection()) 
         {
@@ -7063,7 +7100,7 @@ public class DashboardFrame extends javax.swing.JFrame {
 
             // 4. Finalisasi UI State
             tambahResepFrame.setLocationRelativeTo(this);
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
             tambahResepFrame.setVisible(true);
         } 
         catch (SQLException e) 
@@ -7073,56 +7110,82 @@ public class DashboardFrame extends javax.swing.JFrame {
         finally 
         {
             // Memastikan kursor kembali ke default meskipun terjadi RuntimeException
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }//GEN-LAST:event_buttonTambahResepActionPerformed
 
-    private void buttonHapusSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonHapusSupplierActionPerformed
-        
-
+    private void buttonHapusSupplierActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonHapusSupplierActionPerformed
         int selectedRow = tableMasterSupplier.getSelectedRow();
-        if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Pilih supplier yang ingin dihapus.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+
+        // 1. DEFENSIVE UI VALIDATION
+        if (selectedRow == -1) 
+        {
+            javax.swing.JOptionPane.showMessageDialog(this, 
+                "Pilih supplier yang ingin dihapus terlebih dahulu.", 
+                "Peringatan", 
+                javax.swing.JOptionPane.WARNING_MESSAGE);
             return;
         }
 
+        // Ekstraksi data murni dari koordinat visual JTable
         String idSupplier = tableMasterSupplier.getValueAt(selectedRow, 0).toString();
         String namaSupplier = tableMasterSupplier.getValueAt(selectedRow, 1).toString();
-        int confirm = JOptionPane.showConfirmDialog(this, 
+
+        // 2. DOUBLE-CHECK CONFIRMATION DIALOG
+        int confirm = javax.swing.JOptionPane.showConfirmDialog(this, 
             "Apakah Anda yakin ingin menghapus supplier " + namaSupplier + " (" + idSupplier + ")?", 
             "Konfirmasi Hapus Supplier", 
-            JOptionPane.YES_NO_OPTION
+            javax.swing.JOptionPane.YES_NO_OPTION,
+            javax.swing.JOptionPane.QUESTION_MESSAGE
         );
 
-        if (confirm == JOptionPane.YES_OPTION) {
-            String deleteQuery = "DELETE FROM supplier WHERE id_supplier = ?";
+        if (confirm != javax.swing.JOptionPane.YES_OPTION) 
+        {
+            return;
+        }
 
-            try (Connection conn = DatabaseConfig.getConnection(); 
-                PreparedStatement ps = conn.prepareStatement(deleteQuery))
-            {
-                ps.setString(1, idSupplier);
-                int rowsAffected = ps.executeUpdate();
+        // 3. MVC CONTROLLER DELEGATION LAYER
+        // Mengonsumsi SupplierController untuk memproses state perubahan ke database
+        com.nasgor.pos.controller.SupplierController controller = new com.nasgor.pos.controller.SupplierController();
 
-                if (rowsAffected > 0) {
-                    JOptionPane.showMessageDialog(this, "Supplier " + namaSupplier + " (" + idSupplier + ") berhasil dihapus.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
-                    ((DefaultTableModel) tableMasterSupplier.getModel()).removeRow(selectedRow);
-                } else {
-                    JOptionPane.showMessageDialog(this, "Gagal menghapus supplier " + namaSupplier + " (" + idSupplier + ").", "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            }
-            catch (SQLException e) {
-                if(e.getErrorCode() == 1451)
-                {
-                    System.err.println("[Integrity Violation] Gagal menghapus. Data supplier terikat dengan riwayat restock.");
-                    
-                    // Tampilkan feedback informatif ke UI
-                    JOptionPane.showMessageDialog(this, 
-                        "Tidak dapat menghapus supplier " + namaSupplier + " karena masih terkait dengan pembelian bahan. ",
-                        "Error Integritas Data", JOptionPane.ERROR_MESSAGE
-                    );
-                }
-                JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            }
+        // Mengubah kursor menjadi WAIT_CURSOR sebagai respons visual proses I/O transaksional database
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        int statusCode = controller.hapusSupplier(idSupplier);
+        this.setCursor(java.awt.Cursor.getDefaultCursor());
+
+        // 4. EVALUASI STATUS CODE UNTUK VISUAL FEEDBACK USER
+        if (statusCode == 1)
+        {
+            javax.swing.JOptionPane.showMessageDialog(this, 
+                "Supplier " + namaSupplier + " (" + idSupplier + ") berhasil dihapus.", 
+                "Sukses", 
+                javax.swing.JOptionPane.INFORMATION_MESSAGE);
+
+            // PROTEKSI SHIFTING INDEX BUG: Konversi koordinat View ke Model untuk keamanan filter/sorting RowSorter
+            int modelRow = tableMasterSupplier.convertRowIndexToModel(selectedRow);
+            ((javax.swing.table.DefaultTableModel) tableMasterSupplier.getModel()).removeRow(modelRow);
+        }
+        else if (statusCode == -1)
+        {
+            javax.swing.JOptionPane.showMessageDialog(this, 
+                "Tidak dapat menghapus supplier " + namaSupplier + " karena masih terkait dengan data riwayat transaksi pembelian bahan baku.", 
+                "Error Integritas Data", 
+                javax.swing.JOptionPane.ERROR_MESSAGE);
+        }
+        else if (statusCode == 0)
+        {
+            javax.swing.JOptionPane.showMessageDialog(this, 
+                "Gagal menghapus supplier. Data sudah tidak ditemukan di database.", 
+                "Error", 
+                javax.swing.JOptionPane.ERROR_MESSAGE);
+        }
+        else
+        {
+            javax.swing.JOptionPane.showMessageDialog(this, 
+                "Terjadi kesalahan internal fatal pada koneksi database server.", 
+                "Database Error", 
+                javax.swing.JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_buttonHapusSupplierActionPerformed
 
@@ -7158,49 +7221,70 @@ public class DashboardFrame extends javax.swing.JFrame {
         editSupplierFrame.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
     }//GEN-LAST:event_buttonEditSupplierActionPerformed
 
-    private void buttonHapusUserActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonHapusUserActionPerformed
-        
-
+    private void buttonHapusUserActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonHapusUserActionPerformed
         int selectedRow = tableMasterUser.getSelectedRow();
-        if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Pilih user yang ingin dihapus.", "Peringatan", JOptionPane.WARNING_MESSAGE);
+
+        if (selectedRow == -1) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Pilih user yang ingin dihapus terlebih dahulu.", 
+                "Peringatan", 
+                JOptionPane.WARNING_MESSAGE);
             return;
         }
 
         String idUser = tableMasterUser.getValueAt(selectedRow, 0).toString();
         String namaUser = tableMasterUser.getValueAt(selectedRow, 1).toString();
+
         int confirm = JOptionPane.showConfirmDialog(this, 
             "Apakah Anda yakin ingin menghapus user " + namaUser + " (" + idUser + ")?", 
             "Konfirmasi Hapus User", 
-            JOptionPane.YES_NO_OPTION
+            JOptionPane.YES_NO_OPTION,
+            JOptionPane.QUESTION_MESSAGE
         );
 
-        if (confirm == JOptionPane.YES_OPTION) {
-            String deleteQuery = "DELETE FROM user WHERE id_user = ?";
+        if (confirm != JOptionPane.YES_OPTION) 
+        {
+            return;
+        }
 
-            try (Connection conn = DatabaseConfig.getConnection(); 
-                PreparedStatement ps = conn.prepareStatement(deleteQuery))
-            {
-                ps.setString(1, idUser);
-                int rowsAffected = ps.executeUpdate();
+        UserController controller = new UserController();
 
-                if (rowsAffected > 0) {
-                    JOptionPane.showMessageDialog(this, "User " + namaUser + " (" + idUser + ") berhasil dihapus.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
-                    ((DefaultTableModel) tableMasterUser.getModel()).removeRow(selectedRow);
-                } else {
-                    JOptionPane.showMessageDialog(this, "Gagal menghapus user " + namaUser + " (" + idUser + ").", "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            }
-            catch (SQLException e) {
-                if(e.getErrorCode() == 1451)
-                {
-                    JOptionPane.showMessageDialog(this, 
-                        "Tidak dapat menghapus user " + namaUser + " (" + idUser + ") karena terikat dalam riwayat transaksi penjualan/pembelian. ", 
-                        "Error Integritas Data", JOptionPane.ERROR_MESSAGE
-                    );
-                }
-                JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            }
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        int statusCode = controller.hapusUser(idUser);
+        this.setCursor(Cursor.getDefaultCursor());
+
+        if (statusCode == 1)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "User " + namaUser + " (" + idUser + ") berhasil dihapus.", 
+                "Sukses", 
+                JOptionPane.INFORMATION_MESSAGE);
+
+            int modelRow = tableMasterUser.convertRowIndexToModel(selectedRow);
+            ((DefaultTableModel) tableMasterUser.getModel()).removeRow(modelRow);
+        }
+        else if (statusCode == -1)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Tidak dapat menghapus user " + namaUser + " (" + idUser + ") karena data telah terikat dalam riwayat rekam jejak nota penjualan atau pembelian.", 
+                "Error Integritas Data", 
+                JOptionPane.ERROR_MESSAGE);
+        }
+        else if (statusCode == 0)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Gagal menghapus user. Data sudah tidak ditemukan di database.", 
+                "Error", 
+                JOptionPane.ERROR_MESSAGE);
+        }
+        else
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Terjadi kesalahan internal fatal pada koneksi database server.", 
+                "Database Error", 
+                JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_buttonHapusUserActionPerformed
 
@@ -7214,7 +7298,7 @@ public class DashboardFrame extends javax.swing.JFrame {
             return;
         }
 
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 
         try
         {
@@ -7233,12 +7317,12 @@ public class DashboardFrame extends javax.swing.JFrame {
             editUserFrame.setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
             editUserFrame.setLocationRelativeTo(this);
             
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
             editUserFrame.setVisible(true);
         }
         catch (Exception e)
         {
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
             // Error "4 >= 4" berasal dari sini karena akses indeks yang salah
             JOptionPane.showMessageDialog(this, "Gagal memuat form edit user: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
@@ -7335,13 +7419,13 @@ public class DashboardFrame extends javax.swing.JFrame {
         RestockController controller = new RestockController();
         
         // Ubah kursor menjadi WAIT_CURSOR untuk menandakan proses I/O database sedang berlangsung
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         
         // Eksekusi ACID Transaction System di sisi Controller
         boolean isSukses = controller.simpanTransaksiRestock(idPembelian, namaSupplier, UserSession.getNamaLengkap(), totalBayar, model);
         
         // Kembalikan state kursor ke kondisi semula (DEFAULT_CURSOR)
-        this.setCursor(java.awt.Cursor.getDefaultCursor());
+        this.setCursor(Cursor.getDefaultCursor());
         
         // ============================================================
         // 4. POST-TRANSACTION WORKFLOW CONTROLLER
@@ -7487,7 +7571,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
 
         // 2. UI Feedback: Memberikan indikasi proses loading
-        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 
         // 3. Identifikasi Parameter Kunci
         // Mengambil ID Pembelian dari kolom pertama (Indeks 0)
@@ -7546,7 +7630,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         finally
         {
             // 6. Restore Cursor State
-            this.setCursor(java.awt.Cursor.getDefaultCursor());
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }//GEN-LAST:event_tableLogPembelianMouseClicked
 
@@ -7558,7 +7642,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         if (evt.getStateChange() == java.awt.event.ItemEvent.SELECTED) 
         {
             // 2. Inisialisasi UI & State Loading
-            this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+            this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             
             DefaultTableModel model = (DefaultTableModel) tablePilihMenu.getModel();
             model.setRowCount(0); // Reset data lama agar tidak tumpang tindih
@@ -7615,7 +7699,7 @@ public class DashboardFrame extends javax.swing.JFrame {
             finally
             {
                 // 5. Restore UI State
-                this.setCursor(java.awt.Cursor.getDefaultCursor());
+                this.setCursor(Cursor.getDefaultCursor());
             }
         }
             

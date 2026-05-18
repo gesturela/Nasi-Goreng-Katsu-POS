@@ -86,35 +86,55 @@ public class UserController
     }
 
     /**
-     * Memperbarui informasi profil data user berdasarkan ID Primary Key.
-     * @param user Objek entitas UserModel membawa data perubahan baru
-     * @return int Status Code (1: Sukses, -1: Username bentrok dengan akun lain, -2: Fatal SQL Error)
+     * Memperbarui profil data pengguna secara dinamis (dengan atau tanpa enkripsi password baru).
+     * @param user Objek UserModel penampung parameter mutasi data
+     * @param isPasswordChanged Flag penanda apakah kolom password ikut diperbarui
+     * @return int Status Code (1: Sukses, 0: ID tidak ditemukan, -1: Username duplikat, -2: Fatal SQL Error)
      */
-    public int ubahUser(UserModel user)
+    public int ubahUser(UserModel user, boolean isPasswordChanged)
     {
-        String sql = "UPDATE user SET nama_user = ?, username = ?, password = ?, role = ? WHERE id_user = ?";
-
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql))
+        String sql;
+        if (isPasswordChanged)
         {
-            ps.setString(1, user.getNamaUser());
-            ps.setString(2, user.getUsername());
-            ps.setString(3, user.getPassword());
-            ps.setString(4, user.getRole());
-            ps.setString(5, user.getIdUser());
-            
-            ps.executeUpdate();
-            return 1; // OPERASI BERHASIL
+            sql = "UPDATE user SET nama_user = ?, username = ?, password = ?, role = ? WHERE id_user = ?";
+        }
+        else
+        {
+            sql = "UPDATE user SET nama_user = ?, username = ?, role = ? WHERE id_user = ?";
+        }
+
+        try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection();
+            PreparedStatement ps = conn.prepareStatement(sql))
+        {
+            if (isPasswordChanged)
+            {
+                ps.setString(1, user.getNamaUser());
+                ps.setString(2, user.getUsername());
+                ps.setString(3, user.getPassword()); // Membawa password yang telah di-hash
+                ps.setString(4, user.getRole());
+                ps.setString(5, user.getIdUser());
+            }
+            else
+            {
+                ps.setString(1, user.getNamaUser());
+                ps.setString(2, user.getUsername());
+                ps.setString(3, user.getRole());
+                ps.setString(4, user.getIdUser());
+            }
+
+            int rowsAffected = ps.executeUpdate();
+            return rowsAffected > 0 ? 1 : 0;
         }
         catch (SQLException e)
         {
+            // Menangkap MySQL Error Code 1062 (Duplicate entry untuk UNIQUE KEY 'username')
             if (e.getErrorCode() == 1062)
             {
-                System.err.println("[Integrity Violation] Gagal mengubah user. Username '" + user.getUsername() + "' sudah digunakan oleh akun lain.");
+                System.err.println("[Integrity Violation] Username '" + user.getUsername() + "' sudah digunakan.");
                 return -1;
             }
             
-            System.err.println("[Controller Error] Gagal update data user: " + e.getMessage());
+            System.err.println("[Database Error] Kesalahan fatal query update data user: " + e.getMessage());
             return -2;
         }
     }

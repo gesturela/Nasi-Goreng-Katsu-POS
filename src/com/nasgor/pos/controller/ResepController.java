@@ -60,32 +60,46 @@ public class ResepController
     }
 
     /**
-     * Menyimpan data resep/komposisi baru ke database.
-     * @param resep Objek entitas ResepModel berisi takaran porsi produk
-     * @return boolean True jika baris data berhasil masuk ke database
+     * Menyimpan data resep baru menggunakan pemetaan string nama ke foreign key ID internal.
+     * @param resep Objek ResepModel pembawa parameter input.
+     * @return int Status Code (1: Sukses, 0: Referensi nama tidak ditemukan, -1: Duplicate Entry, -2: Fatal SQL Error)
      */
-    public boolean tambahResep(ResepModel resep)
+    public int tambahResep(ResepModel resep)
     {
-        String sql = "INSERT INTO resep (id_resep, id_menu, id_bahan, takaran, satuan_takaran) VALUES (?, ?, ?, ?, ?)";
+        // Mengisolasi logika subquery mapping dari layer visual UI View
+        String sql = "INSERT INTO resep (id_resep, id_menu, id_bahan, takaran, satuan_takaran) " +
+                    "SELECT ?, m.id_menu, b.id_bahan, ?, ? " +
+                    "FROM menu m, bahan b " +
+                    "WHERE m.nama_menu = ? AND b.nama_bahan = ?";
 
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql))
+        try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection();
+            PreparedStatement ps = conn.prepareStatement(sql))
         {
             ps.setString(1, resep.getIdResep());
-            ps.setString(2, resep.getIdMenu());
-            ps.setString(3, resep.getIdBahan());
-            ps.setDouble(4, resep.getTakaran());
-            ps.setString(5, resep.getSatuanTakaran());
+            ps.setDouble(2, resep.getTakaran());
+            ps.setString(3, resep.getSatuanTakaran());
+            ps.setString(4, resep.getNamaMenu());
+            ps.setString(5, resep.getNamaBahan());
+
+            int affectedRows = ps.executeUpdate();
             
-            return ps.executeUpdate() > 0;
+            // Jika affectedRows bernilai 0, berarti filter nama_menu atau nama_bahan tidak COCCK/tidak ketemu
+            return affectedRows > 0 ? 1 : 0;
         }
         catch (SQLException e)
         {
-            System.err.println("[Controller Error] Gagal insert data resep: " + e.getMessage());
-            return false;
+            // Menangkap MySQL Error Code 1062 (Duplicate entry untuk Primary Key id_resep)
+            if (e.getErrorCode() == 1062)
+            {
+                System.err.println("[Integrity Violation] Gagal menambah resep. ID Resep '" + resep.getIdResep() + "' sudah ada.");
+                return -1;
+            }
+            
+            System.err.println("[Database Error] Kesalahan fatal query insert data resep: " + e.getMessage());
+            return -2;
         }
     }
-
+    
     /**
      * Memperbarui kuantitas takaran atau satuan ukur resep berdasarkan ID Resep.
      * @param resep Objek entitas ResepModel yang membawa data perubahan baru

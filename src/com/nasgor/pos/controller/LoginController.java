@@ -33,6 +33,7 @@ public class LoginController {
 
                         // Tampilkan menu admin
                         DashboardFrame dashboard = new DashboardFrame();
+                        dashboard.setSize(1280, 720);
                         dashboard.setVisible(true);
                         dashboard.setLocationRelativeTo(null);
 
@@ -40,6 +41,7 @@ public class LoginController {
 
                         // Tampilkan menu kasir
                         DashboardFrame dashboard = new DashboardFrame();
+                        dashboard.setSize(1280, 720);
                         dashboard.setVisible(true);
                         dashboard.setLocationRelativeTo(null);
                     }

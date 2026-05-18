@@ -3,10 +3,12 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
  */
 package com.nasgor.pos.view;
-import com.nasgor.pos.config.DatabaseConfig;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
+import com.nasgor.pos.model.ResepModel;
+import com.nasgor.pos.controller.ResepController;
+import javax.swing.JOptionPane;
+import java.awt.Cursor;
+import javax.swing.SwingUtilities;
+import java.awt.Window;
 
 /**
  *
@@ -247,76 +249,101 @@ public class EditResepFrame extends javax.swing.JDialog {
     }//GEN-LAST:event_buttonBatalEditResepActionPerformed
 
 
-    private void buttonSimpanEditResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanEditResepActionPerformed
-        
-                
-        String idResep = inputIdResep.getText();
-        String namaMenu = (String) checkNamaMenu.getSelectedItem();
-        String namaBahan = (String) checkNamaBahan.getSelectedItem();
-        String rawTakaran = inputTakaran.getText();
-        String satuan = (String) checkSatuanTakaran.getSelectedItem();
+    private void buttonSimpanEditResepActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonSimpanEditResepActionPerformed
 
-        // 1. Validasi Input Dasar
+        String idResep = inputIdResep.getText().trim();
+        String namaMenu = (checkNamaMenu.getSelectedItem() != null) ? checkNamaMenu.getSelectedItem().toString().trim() : null;
+        String namaBahan = (checkNamaBahan.getSelectedItem() != null) ? checkNamaBahan.getSelectedItem().toString().trim() : null;
+        String rawTakaran = inputTakaran.getText().trim();
+        String satuan = (checkSatuanTakaran.getSelectedItem() != null) ? checkSatuanTakaran.getSelectedItem().toString().trim() : null;
+
         if (idResep.isEmpty() || namaMenu == null || namaBahan == null || rawTakaran.isEmpty() || satuan == null) 
         {
-            javax.swing.JOptionPane.showMessageDialog(this, "Semua field harus diisi!", "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, 
+                "Seluruh field data input resep wajib diisi!", 
+                "Validasi Gagal", 
+                JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        double takaran;
+        double takaran = 0.0;
         try 
         {
             takaran = Double.parseDouble(rawTakaran);
             if (takaran <= 0) 
             {
-                throw new NumberFormatException();
+                JOptionPane.showMessageDialog(this, 
+                    "Nominal takaran porsi bahan harus berupa angka positif di atas nol!", 
+                    "Validasi Gagal", 
+                    JOptionPane.WARNING_MESSAGE);
+                return;
             }
         } 
         catch (NumberFormatException e) 
         {
-            javax.swing.JOptionPane.showMessageDialog(this, "Takaran harus berupa angka positif!", "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, 
+                "Format pengisian takaran tidak valid! Gunakan format angka numerik desimal.", 
+                "Validasi Gagal", 
+                JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        // 2. SQL Update dengan JOIN (MySQL Syntax)
-        // Kita mencari id_menu dan id_bahan berdasarkan nama yang dipilih di UI
-        String updateSql = "UPDATE resep r " +
-                        "JOIN menu m ON m.nama_menu = ? " +
-                        "JOIN bahan b ON b.nama_bahan = ? " +
-                        "SET r.id_menu = m.id_menu, " +
-                        "    r.id_bahan = b.id_bahan, " +
-                        "    r.takaran = ?, " +
-                        "    r.satuan_takaran = ? " +
-                        "WHERE r.id_resep = ?";
+        ResepModel resepEdit = new ResepModel();
+        resepEdit.setIdResep(idResep);
+        resepEdit.setNamaMenu(namaMenu);   
+        resepEdit.setNamaBahan(namaBahan); 
+        resepEdit.setTakaran(takaran);
+        resepEdit.setSatuanTakaran(satuan);
 
-        try (Connection conn = DatabaseConfig.getConnection();
-            PreparedStatement pstmt = conn.prepareStatement(updateSql)) 
+        ResepController controller = new ResepController();
+
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        boolean isSukses = false;
+
+        try
         {
-            pstmt.setString(1, namaMenu);   // Parameter untuk JOIN menu
-            pstmt.setString(2, namaBahan);  // Parameter untuk JOIN bahan
-            pstmt.setDouble(3, takaran);
-            pstmt.setString(4, satuan);
-            pstmt.setString(5, idResep);
+            isSukses = controller.ubahResep(resepEdit);
 
-            int affectedRows = pstmt.executeUpdate();
-            
-            if (affectedRows > 0) 
+            if (isSukses) 
             {
-                javax.swing.JOptionPane.showMessageDialog(this, "Resep berhasil diperbarui!", "Sukses", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(this, 
+                    "Komposisi takaran resep berhasil diperbarui!", 
+                    "Sukses", 
+                    JOptionPane.INFORMATION_MESSAGE);
 
-                DashboardFrame parentFrame = (DashboardFrame) this.getParent();
-                parentFrame.setupMasterResepFrame();
+                Window parentWindow = SwingUtilities.getWindowAncestor(this);
+                
+                if (parentWindow instanceof DashboardFrame)
+                {
+                    ((DashboardFrame) parentWindow).setupMasterResepFrame();
+                }
+                else if (this.getParent() instanceof DashboardFrame)
+                {
+                    ((DashboardFrame) this.getParent()).setupMasterResepFrame();
+                }
 
                 this.dispose();
             } 
             else 
             {
-                javax.swing.JOptionPane.showMessageDialog(this, "Gagal update. Pastikan Nama Menu, Bahan, dan ID Resep valid.", "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, 
+                    "Gagal memperbarui data resep.\nPastikan relasi Nama Menu, Bahan, dan ID Resep valid di database.", 
+                    "Update Gagal", 
+                    JOptionPane.ERROR_MESSAGE);
             }
-        } 
-        catch (SQLException e) 
+        }
+        catch (Exception e)
         {
-            javax.swing.JOptionPane.showMessageDialog(this, "Database Error: " + e.getMessage(), "Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+            System.err.println("[UI Error] Kegagalan sistem runtime pada Form Edit Resep: " + e.getMessage());
+            JOptionPane.showMessageDialog(this, 
+                "Terjadi kesalahan sistem internal:\n" + e.getMessage(), 
+                "System Error", 
+                JOptionPane.ERROR_MESSAGE);
+        }
+        finally
+        {
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }//GEN-LAST:event_buttonSimpanEditResepActionPerformed
 

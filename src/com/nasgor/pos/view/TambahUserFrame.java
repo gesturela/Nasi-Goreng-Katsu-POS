@@ -3,12 +3,13 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
  */
 package com.nasgor.pos.view;
-import com.nasgor.pos.config.DatabaseConfig;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import org.mindrot.jbcrypt.BCrypt;
+import com.nasgor.pos.controller.UserController;
+import com.nasgor.pos.model.UserModel;
 import javax.swing.JOptionPane;
+import org.mindrot.jbcrypt.BCrypt;
+import java.awt.Cursor;
+import java.awt.Window;
+import javax.swing.SwingUtilities;
 
 /**
  *
@@ -189,17 +190,15 @@ public class TambahUserFrame extends javax.swing.JDialog {
         this.dispose();
     }//GEN-LAST:event_buttonBatalTambahUserActionPerformed
 
-    private void buttonTambahUserActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahUserActionPerformed
-        
+    private void buttonTambahUserActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonTambahUserActionPerformed
 
-        // 1. Ambil dan Sanitasi Data
         String idUser = inputIdUser.getText().trim();
         String namaUser = inputNamaUser.getText().trim();
         String usernameUser = inputUsernameUser.getText().trim();
         String passwordUser = inputPasswordUser.getText().trim();
-        String roleUser = (String) checkRoleUser.getSelectedItem();
+        String roleUser = (checkRoleUser.getSelectedItem() != null) ? checkRoleUser.getSelectedItem().toString() : null;
 
-        // 2. Validasi Input (Checking Ketat)
         if (idUser.isEmpty() || namaUser.isEmpty() || usernameUser.isEmpty() || passwordUser.isEmpty() || roleUser == null)
         {
             JOptionPane.showMessageDialog(this, 
@@ -209,72 +208,69 @@ public class TambahUserFrame extends javax.swing.JDialog {
             return;
         }
 
-        // Validasi Kompleksitas Password Dasar
         if (passwordUser.length() < 6)
         {
             JOptionPane.showMessageDialog(this, 
-                "Password minimal harus 6 karakter!", 
+                "Password minimal harus terdiri dari 6 karakter!", 
                 "Keamanan Rendah", 
                 JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        // 3. Operasi Database
-        // Tabel disesuaikan menjadi 'user' sesuai skema db_nasgor
-        String sql = "INSERT INTO user (id_user, nama_user, username, password, role) VALUES (?, ?, ?, ?, ?)";
+        String hashedPassword = BCrypt.hashpw(passwordUser, BCrypt.gensalt(12));
 
-        try (Connection conn = DatabaseConfig.getConnection();
-            PreparedStatement stmt = conn.prepareStatement(sql))
+        UserModel userBaru = new UserModel(idUser, namaUser, usernameUser, hashedPassword, roleUser);
+        UserController controller = new UserController();
+
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+        try
         {
-            // Hashing Password menggunakan BCrypt
-            String hashedPassword = BCrypt.hashpw(passwordUser, BCrypt.gensalt(12));
+            int statusCode = controller.tambahUser(userBaru);
 
-            stmt.setString(1, idUser);
-            stmt.setString(2, namaUser);
-            stmt.setString(3, usernameUser);
-            stmt.setString(4, hashedPassword);
-            stmt.setString(5, roleUser);
-
-            int rowsAffected = stmt.executeUpdate();
-
-            if (rowsAffected > 0)
+            if (statusCode == 1)
             {
                 JOptionPane.showMessageDialog(this, 
-                    "User '" + namaUser + "' berhasil ditambahkan!", 
+                    "User '" + namaUser + "' berhasil ditambahkan ke dalam sistem!", 
                     "Sukses", 
                     JOptionPane.INFORMATION_MESSAGE);
 
-                // 4. Sinkronisasi Dashboard (Integritas UI)
-                if (this.getParent() instanceof DashboardFrame)
+                Window parentWindow = SwingUtilities.getWindowAncestor(this);
+                
+                if (parentWindow instanceof DashboardFrame)
                 {
-                    DashboardFrame dashboard = (DashboardFrame) this.getParent();
-                    // Memanggil method refresh agar tabel user diperbarui secara real-time
-                    dashboard.setupMasterUserFrame(); 
+                    ((DashboardFrame) parentWindow).setupMasterUserFrame();
+                }
+                else if (this.getParent() instanceof DashboardFrame)
+                {
+                    ((DashboardFrame) this.getParent()).setupMasterUserFrame();
                 }
 
                 this.dispose();
             }
-        }
-        catch (SQLException e)
-        {
-            System.err.println("[Database Error] Gagal tambah user: " + e.getMessage());
-            
-            // Cek jika ID atau Username duplikat
-            if (e.getErrorCode() == 1062)
+            else if (statusCode == -1)
             {
                 JOptionPane.showMessageDialog(this, 
-                    "Gagal: ID User atau Username sudah terdaftar!", 
+                    "Gagal: ID User atau Username sudah terdaftar di database (Duplicate Entry)!", 
                     "Data Duplikat", 
                     JOptionPane.ERROR_MESSAGE);
             }
             else
             {
                 JOptionPane.showMessageDialog(this, 
-                    "Error saat menyimpan data: " + e.getMessage(), 
+                    "Terjadi kesalahan internal fatal pada koneksi database server.", 
                     "Database Error", 
                     JOptionPane.ERROR_MESSAGE);
             }
-        }   
+        }
+        catch (Exception e)
+        {
+            System.err.println("[UI Error] Kegagalan sistem runtime pada Form Tambah User: " + e.getMessage());
+        }
+        finally
+        {
+            this.setCursor(Cursor.getDefaultCursor());
+        }
     }//GEN-LAST:event_buttonTambahUserActionPerformed
 
     /**

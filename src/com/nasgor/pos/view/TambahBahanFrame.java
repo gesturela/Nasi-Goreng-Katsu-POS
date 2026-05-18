@@ -3,13 +3,10 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
  */
 package com.nasgor.pos.view;
-import com.nasgor.pos.config.DatabaseConfig;
 import com.nasgor.pos.utils.IdGenerator;
-
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
 import javax.swing.JOptionPane;
+import com.nasgor.pos.controller.BahanController;
+import com.nasgor.pos.model.BahanModel;
 
 /**
  *
@@ -170,44 +167,84 @@ public class TambahBahanFrame extends javax.swing.JDialog {
         this.dispose();
     }//GEN-LAST:event_buttonBatalTambahBahanActionPerformed
 
-    private void buttonTambahBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahBahanActionPerformed
-        
-        String idBahan = inputIdBahan.getText();
-        String namaBahan = inputNamaBahan.getText();
-        double stokBahan = Double.parseDouble(inputStokBahan.getText());
-        String satuanBahan = (String) checkSatuanBahan.getSelectedItem();
-        
-        // Validasi input
-        if (namaBahan.isEmpty() || stokBahan == 0 || satuanBahan.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Semua field harus diisi!", "Error", JOptionPane.ERROR_MESSAGE);
+    private void buttonTambahBahanActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonTambahBahanActionPerformed
+        // 1. EKSTRAKSI DAN SANITASI DATA INPUT UI
+        String idBahan = inputIdBahan.getText().trim();
+        String namaBahan = inputNamaBahan.getText().trim();
+        String stokRaw = inputStokBahan.getText().trim();
+        String satuanBahan = (checkSatuanBahan.getSelectedItem() != null) ? checkSatuanBahan.getSelectedItem().toString() : "";
+
+        // 2. DEFENSIVE UI VALIDATION (Mencegah Input Kosong)
+        if (idBahan.isEmpty() || namaBahan.isEmpty() || stokRaw.isEmpty() || satuanBahan.isEmpty()) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Seluruh field data input wajib diisi!", 
+                "Validasi Gagal", 
+                JOptionPane.WARNING_MESSAGE);
             return;
         }
-        
-        // Simpan data bahan ke database (kode penyimpanan belum diimplementasikan)
-        String sqlInsert = "INSERT INTO bahan (id_bahan, nama_bahan, stok, satuan) VALUES (?, ?, ?, ?)";
 
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sqlInsert)) {
-            pstmt.setString(1, idBahan);
-            pstmt.setString(2, namaBahan);
-            pstmt.setDouble(3, stokBahan);
-            pstmt.setString(4, satuanBahan);
-            pstmt.executeUpdate();
-            JOptionPane.showMessageDialog(this, "Bahan berhasil ditambahkan!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
-         
-            // PERBAIKAN: Ambil referensi instance DashboardFrame dari parent
-            if (this.getParent() instanceof DashboardFrame)
-            {
-                DashboardFrame dash = (DashboardFrame) this.getParent();
-                dash.setupMasterBahanFrame(); // SEKARANG BISA DIPANGGIL
-            }
-
-            this.dispose();
+        // PROTEKSI AMAN CRASH: Parsing data numerik secara defensif dari ancaman NumberFormatException
+        double stokBahan = 0.0;
+        try
+        {
+            stokBahan = Double.parseDouble(stokRaw);
             
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this, "Error saat menyimpan data: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            if (stokBahan < 0)
+            {
+                JOptionPane.showMessageDialog(this, 
+                    "Kuantitas jumlah stok tidak boleh bernilai negatif!", 
+                    "Validasi Gagal", 
+                    JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+        }
+        catch (NumberFormatException e)
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Format pengisian nominal stok tidak valid! Gunakan format angka numerik.", 
+                "Validasi Gagal", 
+                JOptionPane.ERROR_MESSAGE);
+            return;
         }
 
+        BahanModel bahanBaru = new BahanModel(idBahan, namaBahan, stokBahan, satuanBahan);
+        BahanController controller = new BahanController();
+
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        boolean isSukses = controller.tambahBahan(bahanBaru);
+        this.setCursor(java.awt.Cursor.getDefaultCursor());
+
+        if (isSukses) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Data bahan '" + namaBahan + "' (" + idBahan + ") berhasil disimpan ke sistem!", 
+                "Sukses", 
+                JOptionPane.INFORMATION_MESSAGE);
+        
+            // CALLBACK SINKRONISASI: Segarkan data komponen tabel real-time pada panel induk secara aman
+            java.awt.Window parentWindow = javax.swing.SwingUtilities.getWindowAncestor(this);
+            
+            if (parentWindow instanceof DashboardFrame)
+            {
+                ((DashboardFrame) parentWindow).setupMasterBahanFrame();
+            }
+            else if (this.getParent() instanceof DashboardFrame)
+            {
+                ((DashboardFrame) this.getParent()).setupMasterBahanFrame();
+            }
+
+            // Hancurkan alokasi frame dialog dari memori RAM heap secara bersih
+            this.dispose();
+        } 
+        else 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Gagal menyimpan data bahan baru. Silakan periksa log konsol database server.", 
+                "Database Error", 
+                JOptionPane.ERROR_MESSAGE);
+        }
     }//GEN-LAST:event_buttonTambahBahanActionPerformed
 
     /**

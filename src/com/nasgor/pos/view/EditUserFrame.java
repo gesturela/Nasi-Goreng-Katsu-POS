@@ -3,15 +3,14 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
  */
 package com.nasgor.pos.view;
-import com.nasgor.pos.config.DatabaseConfig;
-import org.mindrot.jbcrypt.BCrypt;
-
-import java.awt.Color;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
+import com.nasgor.pos.controller.UserController;
+import com.nasgor.pos.model.UserModel;
+import java.awt.Cursor;
+import java.awt.Window;
 import javax.swing.JOptionPane;
-
+import javax.swing.SwingUtilities;
+//bcrypt
+import org.mindrot.jbcrypt.BCrypt;
 /**
  *
  * @author sante
@@ -237,17 +236,15 @@ public class EditUserFrame extends javax.swing.JDialog {
         this.dispose();
     }//GEN-LAST:event_buttonBatalEditUserActionPerformed
 
-    private void buttonSimpanEditUserActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanEditUserActionPerformed
-        
-        
-        // 1. Ambil dan Sanitasi Data
+    private void buttonSimpanEditUserActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonSimpanEditUserActionPerformed
+
         String idUser = inputIdUser.getText().trim();
         String namaUser = inputNamaUser.getText().trim();
         String usernameUser = inputUsernameUser.getText().trim();
         String passwordUser = inputPasswordUser.getText().trim();
-        String roleUser = (String) checkRoleUser.getSelectedItem();
+        String roleUser = (checkRoleUser.getSelectedItem() != null) ? checkRoleUser.getSelectedItem().toString() : null;
 
-        // 2. Validasi Input Dasar (Checking Ketat)
         if (idUser.isEmpty() || namaUser.isEmpty() || usernameUser.isEmpty() || roleUser == null)
         {
             JOptionPane.showMessageDialog(this, 
@@ -257,94 +254,88 @@ public class EditUserFrame extends javax.swing.JDialog {
             return;
         }
 
-        // 3. Logika Penanganan Password Dinamis
         boolean isPasswordChanged = false;
-        String hashedPassword = null;
+        String finalPassword = null;
 
-        // Jika password bukan "Diamkan atau ketik '-' jika tidak ingin diubah" dan tidak kosong, berarti admin ingin mengubah password
         if (!passwordUser.equals("Diamkan atau ketik '-' jika tidak ingin diubah") && !passwordUser.equals("-") && !passwordUser.isEmpty())
         {
             if (passwordUser.length() < 6)
             {
                 JOptionPane.showMessageDialog(this, 
-                    "Password baru minimal harus 6 karakter!", 
+                    "Password baru minimal harus terdiri dari 6 karakter!", 
                     "Kesalahan Keamanan", 
                     JOptionPane.ERROR_MESSAGE);
                 return;
             }
             
-            // Menggunakan BCrypt untuk hashing keamanan tinggi
-            hashedPassword = BCrypt.hashpw(passwordUser, BCrypt.gensalt(12)); // 12 rounds untuk keamanan optimal
+            finalPassword = BCrypt.hashpw(passwordUser, BCrypt.gensalt(12));
             isPasswordChanged = true;   
         }
 
-        // 4. Konstruksi Query Dinamis
-        String sql;
-        if (isPasswordChanged)
-        {
-            sql = "UPDATE user SET nama_user = ?, username = ?, password = ?, role = ? WHERE id_user = ?";
-        }
-        else
-        {
-            sql = "UPDATE user SET nama_user = ?, username = ?, role = ? WHERE id_user = ?";
-        }
+        UserModel userEdit = new UserModel();
+        userEdit.setIdUser(idUser);
+        userEdit.setNamaUser(namaUser);
+        userEdit.setUsername(usernameUser);
+        userEdit.setRole(roleUser);
+        userEdit.setPassword(finalPassword); // Bernilai null jika tidak ada perubahan
 
-        // 5. Eksekusi Database (Try-with-Resources)
-        try (Connection conn = DatabaseConfig.getConnection();
-            PreparedStatement pstmt = conn.prepareStatement(sql))
+        UserController controller = new UserController();
+
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        
+        try
         {
-            if (isPasswordChanged)
-            {
-                pstmt.setString(1, namaUser);
-                pstmt.setString(2, usernameUser);
-                pstmt.setString(3, hashedPassword);
-                pstmt.setString(4, roleUser);
-                pstmt.setString(5, idUser);
-            }
-            else
-            {
-                pstmt.setString(1, namaUser);
-                pstmt.setString(2, usernameUser);
-                pstmt.setString(3, roleUser);
-                pstmt.setString(4, idUser);
-            }
-
-            int rowsAffected = pstmt.executeUpdate();
-
-            if (rowsAffected > 0)
+            int statusCode = controller.ubahUser(userEdit, isPasswordChanged);
+            
+            if (statusCode == 1)
             {
                 JOptionPane.showMessageDialog(this, 
                     "Data user '" + namaUser + "' berhasil diperbarui.", 
                     "Sukses", 
                     JOptionPane.INFORMATION_MESSAGE);
 
-                // 6. Sinkronisasi Tabel Dashboard (Integritas UI)
-                if (this.getParent() instanceof DashboardFrame)
+                Window parentWindow = SwingUtilities.getWindowAncestor(this);
+                
+                if (parentWindow instanceof DashboardFrame)
                 {
-                    DashboardFrame dashboardFrame = (DashboardFrame) this.getParent();
-                    dashboardFrame.setupMasterUserFrame(); // Memuat ulang data user di dashboard
+                    ((DashboardFrame) parentWindow).setupMasterUserFrame();
+                }
+                else if (this.getParent() instanceof DashboardFrame)
+                {
+                    ((DashboardFrame) this.getParent()).setupMasterUserFrame();
                 }
 
                 this.dispose();
             }
+            else if (statusCode == -1)
+            {
+                JOptionPane.showMessageDialog(this, 
+                    "Gagal mengubah data! Username '" + usernameUser + "' sudah digunakan oleh akun lain.", 
+                    "Validasi Unik Gagal", 
+                    JOptionPane.ERROR_MESSAGE);
+            }
+            else if (statusCode == 0)
+            {
+                JOptionPane.showMessageDialog(this, 
+                    "Gagal memperbarui data. ID User '" + idUser + "' sudah tidak ditemukan di database.", 
+                    "Error", 
+                    JOptionPane.ERROR_MESSAGE);
+            }
             else
             {
-                JOptionPane.showMessageDialog(this, "Gagal memperbarui data. ID User tidak ditemukan.");
+                JOptionPane.showMessageDialog(this, 
+                    "Terjadi kesalahan internal fatal pada koneksi database server.", 
+                    "Database Error", 
+                    JOptionPane.ERROR_MESSAGE);
             }
         }
-        catch (SQLException e)
+        catch (Exception e)
         {
-            System.err.println("[Database Error] Gagal update user: " + e.getMessage());
-            
-            // Cek jika username duplikat (Error Code 1062 untuk MySQL)
-            if (e.getErrorCode() == 1062)
-            {
-                JOptionPane.showMessageDialog(this, "Username '" + usernameUser + "' sudah digunakan!", "Error", JOptionPane.ERROR_MESSAGE);
-            }
-            else
-            {
-                JOptionPane.showMessageDialog(this, "Terjadi kesalahan database: " + e.getMessage());
-            }
+            System.err.println("[UI Error] Kegagalan sistem runtime pada Form Edit User: " + e.getMessage());
+        }
+        finally
+        {
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }//GEN-LAST:event_buttonSimpanEditUserActionPerformed
 

@@ -3,13 +3,12 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
  */
 package com.nasgor.pos.view;
+import com.nasgor.pos.controller.SupplierController;
+import com.nasgor.pos.model.SupplierModel;
+import java.awt.Cursor;
+import java.awt.Window;
 import javax.swing.JOptionPane;
-import com.nasgor.pos.config.DatabaseConfig;
-
-//sql
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
+import javax.swing.SwingUtilities;
 
 /**
  *
@@ -180,41 +179,72 @@ public class TambahSupplierFrame extends javax.swing.JDialog {
         this.dispose();
     }//GEN-LAST:event_buttonBatalTambahSupplierActionPerformed
 
-    private void buttonTambahSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonTambahSupplierActionPerformed
-        
+    private void buttonTambahSupplierActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonTambahSupplierActionPerformed
 
-        String idSupplier = inputIdSupplier.getText();
-        String namaSupplier = inputNamaSupplier.getText();
-        String alamatSupplier = inputAlamatSupplier.getText();
-        String nomorTelepon = inputNomorTelepon.getText();
+        String idSupplier = inputIdSupplier.getText().trim();
+        String namaSupplier = inputNamaSupplier.getText().trim();
+        String alamatSupplier = inputAlamatSupplier.getText().trim();
+        String nomorTelepon = inputNomorTelepon.getText().trim();
 
-        if (idSupplier.isEmpty() || namaSupplier.isEmpty() || alamatSupplier.isEmpty() || nomorTelepon.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Semua field harus diisi!", "Error", JOptionPane.ERROR_MESSAGE);
+        if (idSupplier.isEmpty() || namaSupplier.isEmpty() || alamatSupplier.isEmpty() || nomorTelepon.isEmpty()) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Seluruh field data input supplier tidak boleh kosong!", 
+                "Validasi Gagal", 
+                JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        String insertQuery = "INSERT INTO supplier (id_supplier, nama_supplier, alamat, no_tlp) VALUES (?, ?, ?, ?)";
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(insertQuery)) {
+        SupplierModel supplierBaru = new SupplierModel(idSupplier, namaSupplier, alamatSupplier, nomorTelepon);
+        SupplierController controller = new SupplierController();
 
-            pstmt.setString(1, idSupplier);
-            pstmt.setString(2, namaSupplier);
-            pstmt.setString(3, alamatSupplier);
-            pstmt.setString(4, nomorTelepon);
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        boolean isSukses = false;
 
-            int rowsAffected = pstmt.executeUpdate();
+        try 
+        {
+            isSukses = controller.tambahSupplier(supplierBaru);
 
-            DashboardFrame dashboard = (DashboardFrame) this.getParent();
-            dashboard.setupMasterSupplierFrame();
+            if (isSukses) 
+            {
+                JOptionPane.showMessageDialog(this, 
+                    "Supplier '" + namaSupplier + "' berhasil ditambahkan ke dalam sistem!", 
+                    "Sukses", 
+                    JOptionPane.INFORMATION_MESSAGE);
 
-            if (rowsAffected > 0) {
-                JOptionPane.showMessageDialog(this, "Supplier berhasil ditambahkan!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
+                Window parentWindow = SwingUtilities.getWindowAncestor(this);
+                
+                if (parentWindow instanceof DashboardFrame) 
+                {
+                    ((DashboardFrame) parentWindow).setupMasterSupplierFrame();
+                }
+                else if (this.getParent() instanceof DashboardFrame)
+                {
+                    ((DashboardFrame) this.getParent()).setupMasterSupplierFrame();
+                }
+
                 this.dispose();
-            } else {
-                JOptionPane.showMessageDialog(this, "Gagal menambahkan supplier!", "Error", JOptionPane.ERROR_MESSAGE);
+            } 
+            else 
+            {
+                JOptionPane.showMessageDialog(this, 
+                    "Gagal menambahkan supplier baru. Periksa kembali koneksi server database.", 
+                    "Database Error", 
+                    JOptionPane.ERROR_MESSAGE);
             }
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this, "Error database: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        } 
+        catch (Exception e) 
+        {
+            System.err.println("[UI Error] Kegagalan sistem runtime pada Form Tambah Supplier: " + e.getMessage());
+            JOptionPane.showMessageDialog(this, 
+                "Terjadi kesalahan sistem internal:\n" + e.getMessage(), 
+                "System Error", 
+                JOptionPane.ERROR_MESSAGE);
+        }
+        finally 
+        {
+            this.setCursor(Cursor.getDefaultCursor());
         }
     }//GEN-LAST:event_buttonTambahSupplierActionPerformed
 

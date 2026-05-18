@@ -4,12 +4,11 @@
  */
 package com.nasgor.pos.view;
 import com.nasgor.pos.config.DatabaseConfig;
-
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
+import com.nasgor.pos.controller.BahanController;
+import com.nasgor.pos.model.BahanModel;
 import javax.swing.JOptionPane;
-
+import java.awt.Cursor;
+import javax.swing.SwingUtilities;
 /**
  *
  * @author sante
@@ -172,62 +171,83 @@ public class EditBahanFrame extends javax.swing.JDialog {
         pack();
     }// </editor-fold>//GEN-END:initComponents
 
-    private void buttonSimpanEditBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonSimpanEditBahanActionPerformed
-        
-        
-        String id = inputIdBahan.getText();
-        String nama = inputNamaBahan.getText();
-        String rawStok = InputStokBahan.getText();
-        String satuan = (String) checkSatuanBahan.getSelectedItem();
+    private void buttonSimpanEditBahanActionPerformed(java.awt.event.ActionEvent evt)
+    {//GEN-FIRST:event_buttonSimpanEditBahanActionPerformed
 
-        // Validasi input kosong
-        if (nama.isEmpty() || rawStok.isEmpty()) 
+        String id = inputIdBahan.getText().trim();
+        String nama = inputNamaBahan.getText().trim();
+        String rawStok = InputStokBahan.getText().trim();
+        String satuan = (checkSatuanBahan.getSelectedItem() != null) ? checkSatuanBahan.getSelectedItem().toString() : "";
+
+        if (nama.isEmpty() || rawStok.isEmpty() || satuan.isEmpty()) 
         {
-            JOptionPane.showMessageDialog(this, "Data tidak boleh kosong!");
+            JOptionPane.showMessageDialog(this, 
+                "Seluruh field data input tidak boleh kosong!", 
+                "Validasi Gagal", 
+                JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        String sqlUpdate = "UPDATE bahan SET nama_bahan = ?, stok = ?, satuan = ? WHERE id_bahan = ?";
-
-        try (Connection conn = DatabaseConfig.getConnection();
-            PreparedStatement pstmt = conn.prepareStatement(sqlUpdate)) 
+        double stok = 0.0;
+        try 
         {
-            double stok = Double.parseDouble(rawStok);
+            stok = Double.parseDouble(rawStok);
             
-            pstmt.setString(1, nama);
-            pstmt.setDouble(2, stok);
-            pstmt.setString(3, satuan);
-            pstmt.setString(4, id);
-
-            int affectedRows = pstmt.executeUpdate();
-
-            if (affectedRows > 0) 
+            if (stok < 0)
             {
-                JOptionPane.showMessageDialog(this, "Data berhasil diperbarui.", "Sukses", JOptionPane.INFORMATION_MESSAGE);
-                
-                DashboardFrame dashboard = (DashboardFrame) getParent();
-                dashboard.setupMasterBahanFrame();
-                this.dispose();
-            } 
-            else 
-            {
-                JOptionPane.showMessageDialog(this, "Gagal! Data tidak ditemukan.", "Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, 
+                    "Kuantitas jumlah stok tidak boleh bernilai negatif!", 
+                    "Validasi Gagal", 
+                    JOptionPane.WARNING_MESSAGE);
+                return;
             }
         } 
         catch (NumberFormatException e) 
         {
-            JOptionPane.showMessageDialog(this, "Stok harus berupa angka!", "Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, 
+                "Format pengisian nominal stok tidak valid! Gunakan format angka numerik.", 
+                "Validasi Gagal", 
+                JOptionPane.ERROR_MESSAGE);
+            return;
         }
-        catch (SQLException e) 
+
+        BahanModel bahanEdit = new BahanModel(id, nama, stok, satuan);
+        BahanController controller = new BahanController();
+
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        boolean isSukses = controller.ubahBahan(bahanEdit);
+        this.setCursor(Cursor.getDefaultCursor());
+
+        if (isSukses) 
         {
-            e.printStackTrace();
-            JOptionPane.showMessageDialog(this, "Database Error: " + e.getMessage());
+            JOptionPane.showMessageDialog(this, 
+                "Data bahan '" + nama + "' (" + id + ") berhasil diperbarui.", 
+                "Sukses", 
+                JOptionPane.INFORMATION_MESSAGE);
+            
+            java.awt.Window parentWindow = SwingUtilities.getWindowAncestor(this);
+            
+            if (parentWindow instanceof DashboardFrame)
+            {
+                ((DashboardFrame) parentWindow).setupMasterBahanFrame();
+            }
+            else if (this.getParent() instanceof DashboardFrame)
+            {
+                ((DashboardFrame) this.getParent()).setupMasterBahanFrame();
+            }
+            
+            this.dispose();
+        } 
+        else 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Gagal memperbarui data bahan. Data tidak ditemukan atau periksa koneksi server database.", 
+                "Error", 
+                JOptionPane.ERROR_MESSAGE);
         }
     }//GEN-LAST:event_buttonSimpanEditBahanActionPerformed
 
     private void buttonBatalEditBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonBatalEditBahanActionPerformed
-        
-        
         this.dispose();
     }//GEN-LAST:event_buttonBatalEditBahanActionPerformed
 
