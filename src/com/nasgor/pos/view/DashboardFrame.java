@@ -24,11 +24,13 @@ import org.jfree.data.general.DefaultPieDataset;
 import com.nasgor.pos.config.DatabaseConfig;
 
 import com.nasgor.pos.model.BahanModel;
+import com.nasgor.pos.model.DetailTransaksiModel;
 import com.nasgor.pos.model.KategoriModel;
 import com.nasgor.pos.model.MenuModel;
 import com.nasgor.pos.model.Pesanan;
 import com.nasgor.pos.model.ResepModel;
 import com.nasgor.pos.model.SupplierModel;
+import com.nasgor.pos.model.TransaksiModel;
 import com.nasgor.pos.model.UserModel;
 
 import com.nasgor.pos.controller.BahanController;
@@ -6594,29 +6596,22 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
     }//GEN-LAST:event_inputUangTunaiDiterimaFocusLost
 
-    private void buttonKasirProsesPembayaranActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonKasirProsesPembayaranActionPerformed
-        
-
-        // ============================================================
-        // 1. VALIDASI AWAL
-        // ============================================================
-        DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
+    private void buttonKasirProsesPembayaranActionPerformed(java.awt.event.ActionEvent evt) 
+    {
+        javax.swing.table.DefaultTableModel modelOrder = (javax.swing.table.DefaultTableModel) tableProsesOrderan.getModel();
         
         if (modelOrder.getRowCount() <= 0) 
         {
-            JOptionPane.showMessageDialog(this, "Keranjang kosong!", "Kesalahan", JOptionPane.ERROR_MESSAGE);
+            javax.swing.JOptionPane.showMessageDialog(this, "Keranjang kosong!", "Kesalahan", javax.swing.JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        // ============================================================
-        // 2. DATA ACQUISITION (Parsing hanya sekali di sini)
-        // ============================================================
         double totalTagihan = CurrencyHelper.parseRupiah(inputProsesTotalPembayaran.getText());
         String rawTunai = inputUangTunaiDiterima.getText().trim();
 
         if (rawTunai.isEmpty()) 
         {
-            JOptionPane.showMessageDialog(this, "Masukkan uang tunai!", "Peringatan", JOptionPane.WARNING_MESSAGE);
+            javax.swing.JOptionPane.showMessageDialog(this, "Masukkan nominal uang yang diterima!", "Peringatan", javax.swing.JOptionPane.WARNING_MESSAGE);
             inputUangTunaiDiterima.requestFocus();
             return;
         }
@@ -6626,70 +6621,95 @@ public class DashboardFrame extends javax.swing.JFrame {
         if (uangTunai < totalTagihan) 
         {
             double selisih = totalTagihan - uangTunai;
-            JOptionPane.showMessageDialog(this, 
-                "Uang kurang: " + CurrencyHelper.formatRupiah(selisih), 
-                "Pembayaran Gagal", JOptionPane.ERROR_MESSAGE);
+            javax.swing.JOptionPane.showMessageDialog(this, 
+                "Uang pembayaran kurang: " + CurrencyHelper.formatRupiah(selisih), 
+                "Pembayaran Gagal", javax.swing.JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        // ============================================================
-        // 3. KONFIRMASI
-        // ============================================================
-        int konfirmasi = JOptionPane.showConfirmDialog(this, 
-            "Proses pembayaran " + CurrencyHelper.formatRupiah(totalTagihan) + "?", 
-            "Konfirmasi", JOptionPane.YES_NO_OPTION);
+        int konfirmasi = javax.swing.JOptionPane.showConfirmDialog(this, 
+            "Proses pembayaran sebesar " + CurrencyHelper.formatRupiah(totalTagihan) + "?", 
+            "Konfirmasi Pembayaran", javax.swing.JOptionPane.YES_NO_OPTION);
             
-        if (konfirmasi != JOptionPane.YES_OPTION) return;
+        if (konfirmasi != javax.swing.JOptionPane.YES_OPTION) 
+        {
+            return;
+        }
 
-        // ============================================================
-        // 4. EXECUTION (Delegasi ke Controller)
-        // ============================================================
-        String idTransaksi = IdGenerator.generateTransactionId();
+        String idTransaksi = IdGenerator.generateTransactionId(); // Asumsi Anda menggunakan utilitas eksternal
         String idUser = UserSession.getIdUser(); 
         String metode = toggleButtonQris.isSelected() ? "QRIS" : (toggleButtonBank.isSelected() ? "Transfer" : "Tunai");
 
-        KasirController kasirController = new KasirController();
+        TransaksiModel headerTrx = new TransaksiModel();
+        headerTrx.setIdTransaksi(idTransaksi);
+        headerTrx.setIdUser(idUser);
+        headerTrx.setTotalHarga(totalTagihan);
+        headerTrx.setMetodeBayar(metode);
 
-        System.out.println("[DEBUG] Proses Pembayaran - ID Transaksi: " + idTransaksi);
-        System.out.println("[DEBUG] Proses Pembayaran - ID User: " + idUser);
-        System.out.println("[DEBUG] Proses Pembayaran - Total Tagihan: " + totalTagihan);
-        System.out.println("[DEBUG] Proses Pembayaran - Metode: " + metode);
-        boolean sukses = kasirController.prosesPembayaran(idTransaksi, idUser, totalTagihan, metode, modelOrder);
+        java.util.List<DetailTransaksiModel> listKeranjang = new java.util.ArrayList<>();
+
+        for (int i = 0; i < modelOrder.getRowCount(); i++) 
+        {
+            DetailTransaksiModel item = new DetailTransaksiModel();
+            // Index kolom disesuaikan dengan arsitektur tabel JTable Anda
+            item.setIdMenu(modelOrder.getValueAt(i, 0).toString()); 
+            item.setHargaSnapshot(CurrencyHelper.parseRupiah(modelOrder.getValueAt(i, 2).toString()));
+            item.setJumlah(Integer.parseInt(modelOrder.getValueAt(i, 3).toString()));
+            item.setSubtotal(item.getHargaSnapshot() * item.getJumlah());
+            
+            listKeranjang.add(item);
+        }
+
+        KasirController kasirController = new KasirController();
+        System.out.println("[DEBUG] Memproses Transaksi ID: " + idTransaksi);
+        
+        // Model dikirim secara murni, tidak ada komponen antarmuka yang dikirim ke backend
+        boolean sukses = kasirController.prosesPembayaran(headerTrx, listKeranjang);
 
         // ============================================================
-        // 5. POST-PROCESSING (Receipt & Reset)
+        // 6. POST-PROCESSING (Cetak Struk & Pembersihan Sesi UI)
         // ============================================================
         if (sukses) 
         {
-            System.out.println("[DEBUG] Proses Pembayaran - ID Transaksi: " + idTransaksi);
-            System.out.println("[DEBUG] Proses Pembayaran - ID User: " + idUser);
-            System.out.println("[DEBUG] Proses Pembayaran - Total Tagihan: " + totalTagihan);
-            System.out.println("[DEBUG] Proses Pembayaran - Metode: " + metode);
-            // KRITIKAL: Hitung kembalian secara matematis dari variabel yang sudah ada
-            // JANGAN parse dari inputProsesKembalian.getText()
             double nominalKembalian = uangTunai - totalTagihan;
+            String formatBayar = CurrencyHelper.formatRupiah(uangTunai);
+            String formatKembali = CurrencyHelper.formatRupiah(nominalKembalian);
 
-            String strukBayar = CurrencyHelper.formatRupiah(uangTunai);
-            String strukKembali = CurrencyHelper.formatRupiah(nominalKembalian);
+            // Mapping parameter pelaporan (Disesuaikan dengan field parameter di file StrukKasir.jrxml)
+            java.util.Map<String, Object> reportParams = new java.util.HashMap<>();
+            reportParams.put("id_transaksi", idTransaksi);
+            reportParams.put("nama_kasir", UserSession.getNamaLengkap()); // Lebih representatif jika menggunakan Nama Asli, bukan ID
+            reportParams.put("tanggal", new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(new java.util.Date()));
+            reportParams.put("total_harga", CurrencyHelper.formatRupiah(totalTagihan));
+            reportParams.put("metode_bayar", metode);
+            reportParams.put("uang_bayar", formatBayar);
+            reportParams.put("kembalian", formatKembali);
 
-            // Cetak Struk
-            kasirController.cetakStruk(idTransaksi, strukBayar, strukKembali);
+            // Eksekusi fungsi cetak terpadu yang telah diperbaiki pada KasirController
+            try (java.sql.Connection conn = DatabaseConfig.getConnection())
+            {
+                kasirController.cetakStruk(idTransaksi, reportParams, conn);
+            }
+            catch (java.sql.SQLException ex)
+            {
+                System.err.println("[Print DB Error] Gagal melampirkan koneksi untuk laporan Jasper: " + ex.getMessage());
+            }
 
-            // Reset UI Components
+            // Reset Antarmuka Transaksional
             modelOrder.setRowCount(0);
             inputUangTunaiDiterima.setText("");
             inputProsesTotalPembayaran.setText("Rp 0");
             inputProsesKembalian.setText("Rp 0");
-            inputProsesKembalian.setForeground(Color.BLACK);
+            inputProsesKembalian.setForeground(java.awt.Color.BLACK);
             tableProsesOrderan.clearSelection();
 
-            JOptionPane.showMessageDialog(this, "Transaksi Sukses!\nID: " + idTransaksi);
+            javax.swing.JOptionPane.showMessageDialog(this, "Transaksi Berhasil Disimpan!\nID: " + idTransaksi, "Sukses", javax.swing.JOptionPane.INFORMATION_MESSAGE);
         } 
         else 
         {
-            JOptionPane.showMessageDialog(this, "Gagal simpan ke database!", "Error", JOptionPane.ERROR_MESSAGE);
+            javax.swing.JOptionPane.showMessageDialog(this, "Gagal memproses transaksi! Periksa log koneksi basis data.", "Error Transaksi", javax.swing.JOptionPane.ERROR_MESSAGE);
         }
-    }//GEN-LAST:event_buttonKasirProsesPembayaranActionPerformed
+    }
 
     private void buttonEditKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonEditKategoriActionPerformed
         

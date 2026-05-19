@@ -1,13 +1,16 @@
 package com.nasgor.pos.controller;
 
 import com.nasgor.pos.config.DatabaseConfig;
+import com.nasgor.pos.model.DetailTransaksiModel;
 import com.nasgor.pos.model.Pesanan;
+import com.nasgor.pos.model.TransaksiModel;
 import com.nasgor.pos.utils.CurrencyHelper;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import javax.swing.table.DefaultTableModel;
 import net.sf.jasperreports.engine.JasperCompileManager;
@@ -49,22 +52,25 @@ public class KasirController
 
     /**
      * + prosesPembayaran() : boolean
-     * Melakukan proses pembayaran dengan transaksi ACID dan optimasi batch processing.
-     * Menjamin keunikan primary key pada tabel detail_transaksi sekuensial tanpa risiko tabrakan data.
+     * Melakukan proses transaksi penjualan dengan mematuhi prinsip ACID dan Strict MVC.
+     * Menggunakan Stateful Retrieval untuk menghasilkan ID Detail Transaksi secara dinamis.
      */
-    public boolean prosesPembayaran(String idTrx, String idUser, double total, String metode, DefaultTableModel model)
+    public boolean prosesPembayaran(TransaksiModel header, java.util.List<DetailTransaksiModel> listDetail)
     {
-        // SQL Header: Mengacu pada tabel `transaksi`
+        // 1. Deklarasi SQL Pre-compiled
         String sqlHeader = "INSERT INTO transaksi (id_transaksi, id_user, tanggal, total_harga, metode_bayar) VALUES (?, ?, CURRENT_TIMESTAMP, ?, ?)";
         
-        // SQL Detail: Mengacu pada tabel `detail_transaksi`
         String sqlDetail = "INSERT INTO detail_transaksi (id_detail_transaksi, id_transaksi, id_menu, jumlah, harga_snapshot, subtotal) VALUES (?, ?, ?, ?, ?, ?)";
         
-        // SQL Stok: Optimasi JOIN antara `bahan` dan `resep` untuk pemotongan stok otomatis
         String sqlUpdateStok = "UPDATE bahan b " +
-                            "JOIN resep r ON b.id_bahan = r.id_bahan " +
-                            "SET b.stok = b.stok - (r.takaran * ?) " +
-                            "WHERE r.id_menu = ?";
+                               "JOIN resep r ON b.id_bahan = r.id_bahan " +
+                               "SET b.stok = b.stok - (r.takaran * ?) " +
+                               "WHERE r.id_menu = ?";
+
+        // Kueri pengambilan state ID terakhir untuk mencegah Duplicate Entry Primary Key
+        String sqlLastDetailSeq = "SELECT CAST(RIGHT(id_detail_transaksi, 5) AS UNSIGNED) AS last_seq " +
+                                  "FROM detail_transaksi WHERE id_detail_transaksi LIKE 'DTL-J-%' " +
+                                  "ORDER BY last_seq DESC LIMIT 1";
 
         Connection conn = null;
 
@@ -76,66 +82,59 @@ public class KasirController
             conn.setAutoCommit(false); 
 
             try (PreparedStatement psH = conn.prepareStatement(sqlHeader);
-                PreparedStatement psD = conn.prepareStatement(sqlDetail);
-                PreparedStatement psS = conn.prepareStatement(sqlUpdateStok))
+                 PreparedStatement psD = conn.prepareStatement(sqlDetail);
+                 PreparedStatement psS = conn.prepareStatement(sqlUpdateStok);
+                 PreparedStatement psSeq = conn.prepareStatement(sqlLastDetailSeq))
             {
-                // 1. Eksekusi Header Transaksi
-                psH.setString(1, idTrx);
-                psH.setString(2, idUser);
-                psH.setDouble(3, total);
-                psH.setString(4, metode); // Validasi ENUM: 'Tunai', 'QRIS', atau 'Transfer'
+                // 2. Eksekusi Header Transaksi (Menggunakan TransaksiModel)
+                psH.setString(1, header.getIdTransaksi());
+                psH.setString(2, header.getIdUser());
+                psH.setDouble(3, header.getTotalHarga());
+                psH.setString(4, header.getMetodeBayar()); 
                 psH.executeUpdate();
 
-                // 2. Iterasi Keranjang Belanja
-                int rowCount = model.getRowCount();
-                
-                // Ekstraksi komponen angka dari ID Transaksi Induk di luar loop untuk menghemat alokasi memori CPU
-                String numericIdTrx = idTrx.replaceAll("[^0-9]", "");
-                
-                // Jika string numerik terlalu panjang, ambil 9 digit terakhir untuk memberi ruang bagi prefix dan sekuensial
-                if (numericIdTrx.length() > 9)
+                // 3. Retrieval State Sequence untuk ID Detail Transaksi
+                int lastDetailSequence = 0;
+                try (ResultSet rsSeq = psSeq.executeQuery())
                 {
-                    numericIdTrx = numericIdTrx.substring(numericIdTrx.length() - 9);
+                    if (rsSeq.next())
+                    {
+                        lastDetailSequence = rsSeq.getInt("last_seq");
+                    }
                 }
 
-                for (int i = 0; i < rowCount; i++)
+                // 4. Iterasi Data Keranjang Belanja (Menggunakan List<DetailTransaksiModel>)
+                for (DetailTransaksiModel detail : listDetail)
                 {
-                    // Ambil data dari model tabel (View)
-                    String idMenu = model.getValueAt(i, 0).toString();
-                    int qty = Integer.parseInt(model.getValueAt(i, 3).toString());
-                    double hargaSnapshot = CurrencyHelper.parseRupiah(model.getValueAt(i, 2).toString());
-                    double subtotalItem = qty * hargaSnapshot;
+                    // Increment stateful ID agar berlanjut dari database, bukan dari 1
+                    lastDetailSequence++;
+                    String idDetailGen = String.format("DTL-J-%05d", lastDetailSequence);
 
-                    // GENERATOR DETERMINISTIK ANTI-COLLISION (Maksimal 14-15 Karakter)
-                    // Format: "DTL-J-" (6) + Suffix Loop (5) = Maks 11 Karakter (Lolos VARCHAR(15))
-                    String idDetail = "DTL-J-" + String.format("%05d", (i + 1));
-
-                    // Set Parameter Detail Transaksi
-                    psD.setString(1, idDetail); 
-                    psD.setString(2, idTrx);
-                    psD.setString(3, idMenu);
-                    psD.setInt(4, qty);
-                    psD.setDouble(5, hargaSnapshot);
-                    psD.setDouble(6, subtotalItem);
+                    // A. Mapping Parameter Detail Transaksi
+                    psD.setString(1, idDetailGen); 
+                    psD.setString(2, header.getIdTransaksi());
+                    psD.setString(3, detail.getIdMenu());
+                    psD.setInt(4, detail.getJumlah());
+                    psD.setDouble(5, detail.getHargaSnapshot());
+                    psD.setDouble(6, detail.getSubtotal());
                     psD.addBatch();
 
-                    // Set Parameter Update Stok Bahan Baku Berdasarkan Komposisi Resep
-                    psS.setInt(1, qty);
-                    psS.setString(2, idMenu);
+                    // B. Mapping Parameter Update Stok Bahan Baku (Pengurangan)
+                    psS.setInt(1, detail.getJumlah());
+                    psS.setString(2, detail.getIdMenu());
                     psS.addBatch();
                 }
 
-                // Eksekusi Array Perintah Secara Serentak (Batch) ke DBMS
+                // 5. Eksekusi I/O Batch secara serentak ke Server DBMS
                 psD.executeBatch();
                 psS.executeBatch();
                 
-                // Finalisasi: Simpan semua rangkaian data ke disk fisik secara permanen
+                // 6. Finalisasi: Tulis seluruh memori transaksi ke disk secara permanen
                 conn.commit(); 
                 return true;
             }
             catch (SQLException ex)
             {
-                // Mekanisme Fail-Safe: Batalkan seluruh operasi jika terjadi interupsi runtime
                 System.err.println("[ACID Rollback Triggered] Mendeteksi kegagalan batch statement, membatalkan transaksi...");
                 if (conn != null)
                 {
@@ -147,13 +146,12 @@ public class KasirController
         }
         catch (SQLException e)
         {
-            System.err.println("[Database Error] Koneksi terputus atau query tidak valid: " + e.getMessage());
+            System.err.println("[Database Error] Koneksi terputus atau kueri tidak valid: " + e.getMessage());
             return false;
         }
         finally
         {
-            // PENCEGAHAN CONNECTION POOL POLLUTION
-            // Mengembalikan status auto-commit ke true sebelum menutup koneksi untuk mencegah kebocoran state komponen pool
+            // Mencegah Connection Pool Pollution
             if (conn != null)
             {
                 try
@@ -168,106 +166,77 @@ public class KasirController
             }
         }
     }
+
     /**
-     * Cetak Struk Belanja Terintegrasi (Standar POS Industri)
-     * Melakukan pre-fetching data transaksi langsung dari database untuk akurasi audit.
+     * + cetakStruk() : void
+     * Mencetak struk belanja terintegrasi menggunakan JasperReports.
+     * Menggunakan pendekatan CQRS untuk pelaporan: memadukan parameter DTO dari memory 
+     * dan ResultSet JOIN Data Source langsung dari database untuk efisiensi I/O.
      */
-    public void cetakStruk(String idTrx, String uangBayar, String kembalian)
+    public void cetakStruk(String idTrx, java.util.Map<String, Object> parameters, java.sql.Connection conn)
     {
-        // Query 1: Metadata Header Transaksi
-        String sqlHeader = "SELECT t.tanggal, t.total_harga, t.metode_bayar, u.nama_user " +
-                        "FROM transaksi t " +
-                        "JOIN user u ON t.id_user = u.id_user " +
-                        "WHERE t.id_transaksi = ?";
-                        
-        // Query 2: Matrix Baris Detail Item (Menarik id_detail_transaksi sesuai JRXML baru)
         String sqlDetail = "SELECT dt.id_detail_transaksi, m.nama_menu, dt.jumlah, dt.harga_snapshot, dt.subtotal " +
-                        "FROM detail_transaksi dt " +
-                        "JOIN menu m ON dt.id_menu = m.id_menu " +
-                        "WHERE dt.id_transaksi = ?";
+                           "FROM detail_transaksi dt " +
+                           "JOIN menu m ON dt.id_menu = m.id_menu " +
+                           "WHERE dt.id_transaksi = ?";
 
-        try (Connection conn = DatabaseConfig.getConnection();
-            PreparedStatement psH = conn.prepareStatement(sqlHeader);
-            PreparedStatement psD = conn.prepareStatement(sqlDetail))
+        try (java.sql.PreparedStatement psD = conn.prepareStatement(sqlDetail))
         {
-            // 1. Ambil Data Header Transaksi
-            psH.setString(1, idTrx);
+            psD.setString(1, idTrx);
             
-            try (ResultSet rsH = psH.executeQuery())
+            try (java.sql.ResultSet rsD = psD.executeQuery())
             {
-                if (!rsH.next())
+                net.sf.jasperreports.engine.JRResultSetDataSource dataSource = 
+                    new net.sf.jasperreports.engine.JRResultSetDataSource(rsD);
+
+                net.sf.jasperreports.engine.JasperReport jasperReport = null;
+
+                String pathJasper = "/com/nasgor/pos/resources/reports/StrukKasir.jasper";
+                String pathJrxml  = "/com/nasgor/pos/resources/reports/StrukKasir.jrxml";
+
+                java.io.InputStream reportStream = getClass().getResourceAsStream(pathJasper);
+                
+                if (reportStream != null)
                 {
-                    throw new SQLException("Data transaksi dengan ID " + idTrx + " tidak ditemukan!");
+                    System.out.println("[Print Info] Memuat objek laporan dari berkas biner .jasper...");
+                    jasperReport = (net.sf.jasperreports.engine.JasperReport) net.sf.jasperreports.engine.util.JRLoader.loadObject(reportStream);
                 }
-                
-                // Ekstraksi nilai database murni
-                String tanggalTrx = rsH.getTimestamp("tanggal").toString();
-                double totalHarga = rsH.getDouble("total_harga");
-                String metodeBayar = rsH.getString("metode_bayar");
-                String namaKasir = rsH.getString("nama_user");
-
-                // 2. Petakan ke Parameter JasperReports (Sesuai tipe data String di JRXML)
-                Map<String, Object> parameters = new HashMap<>();
-                parameters.put("id_transaksi", idTrx);
-                parameters.put("nama_kasir", namaKasir);
-                parameters.put("tanggal", tanggalTrx);
-                parameters.put("metode_bayar", metodeBayar);
-                parameters.put("total_harga", CurrencyHelper.formatRupiah(totalHarga));
-                parameters.put("uang_bayar", uangBayar);
-                parameters.put("kembalian", kembalian);
-
-                // 3. Ambil Data Detail Item (Data Source)
-                psD.setString(1, idTrx);
-                
-                try (ResultSet rsD = psD.executeQuery())
+                else
                 {
-                    // Bungkus ResultSet ke dalam data source Jasper
-                    JRResultSetDataSource dataSource = 
-                        new JRResultSetDataSource(rsD);
-
-                    // 4. Load Kompilasi Layout Laporan (.jasper lebih disukai untuk bypass Digester)
-                    // Jika masih menggunakan .jrxml, gunakan JasperCompileManager terlebih dahulu
-                    InputStream reportStream = getClass().getResourceAsStream("/com/nasgor/pos/resources/reports/StrukKasir.jasper");
+                    System.out.println("[Print Warning] Berkas .jasper tidak ditemukan. Fallback ke kompilasi dinamis JRXML...");
+                    java.io.InputStream jrxmlStream = getClass().getResourceAsStream(pathJrxml);
                     
-                    if (reportStream == null)
+                    if (jrxmlStream == null)
                     {
-                        // Fallback compile jika file biner .jasper belum digenerate oleh IDE Studio
-                        System.out.println("[Print Info] Membaca raw JRXML untuk kompilasi...");
-                        InputStream jrxmlStream = getClass().getResourceAsStream("/com/nasgor/pos/resources/reports/StrukKasir.jrxml");
-                        
-                        if (jrxmlStream == null)
-                        {
-                            throw new FileNotFoundException("File template StrukKasir tidak ditemukan!");
-                        }
-                        
-                        JasperReport jr =JasperCompileManager.compileReport(jrxmlStream);
-                        JasperPrint jp = JasperFillManager.fillReport(jr, parameters, dataSource);
-                        JasperViewer.viewReport(jp, false);
+                        throw new java.io.FileNotFoundException("Kritis: Berkas template StrukKasir tidak ditemukan di direktori resource package!");
                     }
-                    else
-                    {
-                        // Eksekusi langsung fill menggunakan biner .jasper (Sangat cepat dan efisien)
-                        JasperPrint jp = JasperFillManager.fillReport(reportStream, parameters, dataSource);
-                        JasperViewer.viewReport(jp, false);
-                    }
+                    
+                    jasperReport = net.sf.jasperreports.engine.JasperCompileManager.compileReport(jrxmlStream);
+                }
+
+                if (jasperReport != null)
+                {
+                    net.sf.jasperreports.engine.JasperPrint jasperPrint = 
+                        net.sf.jasperreports.engine.JasperFillManager.fillReport(jasperReport, parameters, dataSource);
+                        
+                    net.sf.jasperreports.view.JasperViewer.viewReport(jasperPrint, false);
                 }
             }
         }
         catch (NoClassDefFoundError e)
         {
-            // Penanganan preventif jika ekosistem classpath Apache Commons/Jackson belum lengkap
-            System.err.println("[Fatal Classpath Error] Terjadi kegagalan inisialisasi library Jasper: " + e.getMessage());
-            JOptionPane.showMessageDialog(null, 
-                "Gagal memuat engine cetak struk.\nPastikan library Jackson & Commons Logging sudah terpasang.", 
-                "Missing Dependency", JOptionPane.ERROR_MESSAGE);
+            System.err.println("[Fatal Classpath Error] Kegagalan inisialisasi library Jasper: " + e.getMessage());
+            javax.swing.JOptionPane.showMessageDialog(null, 
+                "Gagal memuat engine cetak struk.\nPastikan pustaka pendukung JasperReports telah dimasukkan ke Library proyek.", 
+                "Missing Dependency", javax.swing.JOptionPane.ERROR_MESSAGE);
         }
         catch (Exception e)
         {
             System.err.println("[Print Error] Kegagalan sistem cetak internal: " + e.getMessage());
-            JOptionPane.showMessageDialog(null, 
-                "Gagal mencetak struk belanja:\n" + e.getMessage(), 
-                "Print System Error", JOptionPane.ERROR_MESSAGE);
             e.printStackTrace();
+            javax.swing.JOptionPane.showMessageDialog(null, 
+                "Gagal mencetak struk belanja:\n" + e.getMessage(), 
+                "Print System Error", javax.swing.JOptionPane.ERROR_MESSAGE);
         }
     }
 }

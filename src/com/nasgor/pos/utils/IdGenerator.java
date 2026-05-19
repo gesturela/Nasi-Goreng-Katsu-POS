@@ -217,6 +217,41 @@ public class IdGenerator
         return String.format("%s-%03d", prefix, lastId);
     }
     
+    // DTL-J-00001
+    public static String generateTransactionDetailId() 
+    {
+            String prefix = "DTL-J";
+        int lastId = 0;
+
+        try (Connection conn = DatabaseConfig.getConnection();
+             PreparedStatement pst = conn.prepareStatement("SELECT id_detail_transaksi FROM detail_transaksi WHERE id_detail_transaksi LIKE ? ORDER BY id_detail_transaksi DESC LIMIT 1")) 
+        {
+                pst.setString(1, prefix + "-%");
+            try (ResultSet rs = pst.executeQuery()) 
+            {
+                if (rs.next()) 
+                {
+                    String id = rs.getString("id_detail_transaksi");
+                        if (id != null && id.startsWith(prefix + "-"))
+                        {
+                            String numericPart = id.substring(id.lastIndexOf("-") + 1).trim();
+                            if (!numericPart.isEmpty())
+                            {
+                                lastId = Integer.parseInt(numericPart);
+                            }
+                        }
+                }
+            }
+            lastId++;
+        } 
+        catch (SQLException | NumberFormatException e) 
+        {
+            System.err.println("[IdGenerator] Error Detail Transaksi ID: " + e.getMessage());
+            lastId = 1;
+        }
+
+        return String.format("%s-%05d", prefix, lastId);
+    }
     // =========================================================================
     // SECTION 3: PURCHASING ID GENERATORS (INVENTORY)
     // =========================================================================
