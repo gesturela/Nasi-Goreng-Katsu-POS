@@ -3,7 +3,6 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
  */
 package com.nasgor.pos.view;
-import com.nasgor.pos.config.DatabaseConfig;
 import com.nasgor.pos.controller.BahanController;
 import com.nasgor.pos.model.BahanModel;
 import javax.swing.JOptionPane;
@@ -25,11 +24,12 @@ public class EditBahanFrame extends javax.swing.JDialog {
         initComponents();
     }
     
-    public void setupEditBahanFrame(String id, String nama, String stok) 
+    public void setupEditBahanFrame(String id, String nama, String stok, String satuan) 
     {
         this.inputIdBahan.setText(id);
         this.inputNamaBahan.setText(nama);
         this.InputStokBahan.setText(stok);
+        this.checkSatuanBahan.setSelectedItem(satuan);
     }
     
     /**

@@ -81,15 +81,16 @@ public class BahanController
      */
     public boolean ubahBahan(BahanModel bahan)
     {
-        String sql = "UPDATE bahan SET nama_bahan = ?, satuan = ? WHERE id_bahan = ?";
+        String sql = "UPDATE bahan SET nama_bahan = ?, stok = ?, satuan = ? WHERE id_bahan = ?";
 
         try (Connection conn = DatabaseConfig.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql))
         {
             ps.setString(1, bahan.getNamaBahan());
-            ps.setString(2, bahan.getSatuan());
-            ps.setString(3, bahan.getIdBahan());
-            
+            ps.setDouble(2, bahan.getStok());
+            ps.setString(3, bahan.getSatuan());
+            ps.setString(4, bahan.getIdBahan());
+
             return ps.executeUpdate() > 0;
         }
         catch (SQLException e)

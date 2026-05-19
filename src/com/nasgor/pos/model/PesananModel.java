@@ -4,13 +4,13 @@ import java.util.Date;
 import javax.swing.table.DefaultTableModel;
 import com.nasgor.pos.utils.CurrencyHelper;
 
-public class Pesanan 
+public class PesananModel 
 {
     private String idPesanan;
     private Date tglPesanan;
     private double totalHarga;
 
-    public Pesanan() 
+    public PesananModel() 
     {
         this.tglPesanan = new Date();
     }

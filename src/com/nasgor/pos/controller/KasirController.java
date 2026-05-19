@@ -2,26 +2,12 @@ package com.nasgor.pos.controller;
 
 import com.nasgor.pos.config.DatabaseConfig;
 import com.nasgor.pos.model.DetailTransaksiModel;
-import com.nasgor.pos.model.Pesanan;
+import com.nasgor.pos.model.PesananModel;
 import com.nasgor.pos.model.TransaksiModel;
-import com.nasgor.pos.utils.CurrencyHelper;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import javax.swing.table.DefaultTableModel;
-import net.sf.jasperreports.engine.JasperCompileManager;
-import net.sf.jasperreports.engine.JasperFillManager;
-import net.sf.jasperreports.engine.JasperPrint;
-import net.sf.jasperreports.engine.JasperReport;
-import net.sf.jasperreports.engine.JRResultSetDataSource;
-import net.sf.jasperreports.view.JasperViewer;
-import java.io.InputStream;
-import java.io.FileNotFoundException;
-import javax.swing.JOptionPane;
 
 public class KasirController
 {
@@ -45,9 +31,9 @@ public class KasirController
      * + inputPesanan() : Pesanan
      * Method Factory untuk menginisialisasi objek Pesanan baru.
      */
-    public Pesanan inputPesanan()
+    public PesananModel inputPesanan()
     {
-        return new Pesanan();
+        return new PesananModel();
     }
 
     /**

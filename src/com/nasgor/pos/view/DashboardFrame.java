@@ -27,7 +27,7 @@ import com.nasgor.pos.model.BahanModel;
 import com.nasgor.pos.model.DetailTransaksiModel;
 import com.nasgor.pos.model.KategoriModel;
 import com.nasgor.pos.model.MenuModel;
-import com.nasgor.pos.model.Pesanan;
+import com.nasgor.pos.model.PesananModel;
 import com.nasgor.pos.model.ResepModel;
 import com.nasgor.pos.model.SupplierModel;
 import com.nasgor.pos.model.TransaksiModel;
@@ -1471,12 +1471,91 @@ public class DashboardFrame extends javax.swing.JFrame {
             this.setCursor(Cursor.getDefaultCursor());
         }
     }
+    
+    public void setupTransaksiPenjualanFrame() 
+    {
+        // 1. Logika Independen: Pemuatan comboKategoriMenu (Filter Kategori)
+        {
+            comboKategoriMenu.removeAllItems();
+            comboKategoriMenu.addItem("-- Semua Kategori --");
 
+            String sqlCombo = "SELECT nama_kategori FROM kategori_menu ORDER BY nama_kategori ASC";
+
+            try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sqlCombo);
+                ResultSet rs = ps.executeQuery())
+            {
+                while (rs.next())
+                {
+                    comboKategoriMenu.addItem(rs.getString("nama_kategori"));
+                }
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Database Error] Gagal memuat comboKategoriMenu: " + e.getMessage());
+            }
+        }
+
+        // 2. Logika Independen: Pemuatan tablePilihMenu (Katalog Menu & Status Real-time)
+        {
+            /* Query dioptimasi dengan JOIN kategori_menu dan subquery EXISTS.
+            Status ditentukan 'Habis' secara dinamis jika salah satu bahan baku 
+            pada tabel 'resep' tidak mencukupi stoknya di tabel 'bahan'. */
+            String queryMenu = "SELECT m.id_menu, k.nama_kategori, m.nama_menu, m.harga, " +
+                            "CASE " +
+                            "  WHEN EXISTS ( " +
+                            "    SELECT 1 FROM resep r " +
+                            "    JOIN bahan b ON r.id_bahan = b.id_bahan " +
+                            "    WHERE r.id_menu = m.id_menu AND b.stok < r.takaran " +
+                            "  ) THEN 'Habis' " +
+                            "  ELSE 'Tersedia' " +
+                            "END AS status_realtime " +
+                            "FROM menu m " +
+                            "JOIN kategori_menu k ON m.id_kategori = k.id_kategori";
+
+            try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection(); 
+                PreparedStatement ps = conn.prepareStatement(queryMenu);
+                ResultSet rs = ps.executeQuery())
+            {
+                DefaultTableModel modelPilih = (DefaultTableModel) tablePilihMenu.getModel();
+                modelPilih.setRowCount(0);
+
+                while (rs.next())
+                {
+                    String idMenu = rs.getString("id_menu");
+                    String namaKategori = rs.getString("nama_kategori");
+                    String namaMenu = rs.getString("nama_menu");
+                    String hargaMenu = CurrencyHelper.formatRupiah(rs.getDouble("harga"));
+                    String statusMenu = rs.getString("status_realtime");
+
+                    modelPilih.addRow(new Object[] 
+                    {
+                        idMenu,
+                        namaKategori,
+                        namaMenu,
+                        hargaMenu,
+                        statusMenu
+                    });
+                }
+            }
+            catch (SQLException e)
+            {
+                System.err.println("[Database Error] Gagal memuat tablePilihMenu: " + e.getMessage());
+                JOptionPane.showMessageDialog(this, "Kesalahan Database: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+
+        // 3. Logika Independen: Reset tableProsesOrderan (Keranjang Belanja)
+        {
+            DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
+            modelOrder.setRowCount(0);
+        }
+    }
     /** 
-     * Melakukan setup awal untuk form transaksi restock bahan.
+     * Melakukan setup awal untuk form transaksi pembelian bahan.
      * Melakukan reset UI, sinkronisasi data, dan inisialisasi komponen terkait.
      */
-    public void setupTransaksiRestockFrame() 
+    public void setupTransaksiPembelianFrame() 
     {
         // ============================================================
         // 1. UI RESET & IDENTITAS TRANSAKSI
@@ -6035,7 +6114,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         editBahanFrame.setupEditBahanFrame(
             tableMasterBahan.getValueAt(selectedRow, 0).toString(), // ID Bahan
             tableMasterBahan.getValueAt(selectedRow, 1).toString(), // Nama Bahan
-            tableMasterBahan.getValueAt(selectedRow, 2).toString()  // Stok Bahan
+            tableMasterBahan.getValueAt(selectedRow, 2).toString(), // Stok Bahan
+            tableMasterBahan.getValueAt(selectedRow, 3).toString()  // Satuan Bahan
         );
 
         editBahanFrame.setLocationRelativeTo(this);
@@ -6060,91 +6140,15 @@ public class DashboardFrame extends javax.swing.JFrame {
             case 0: // Kasir (Sales)
             {
                 System.out.println("[DEBUG] Tab index: " + tabIndex + " - Kasir (Sales)");
-
-                // 1. Logika Independen: Pemuatan comboKategoriMenu (Filter Kategori)
-                {
-                    comboKategoriMenu.removeAllItems();
-                    comboKategoriMenu.addItem("-- Semua Kategori --");
-
-                    String sqlCombo = "SELECT nama_kategori FROM kategori_menu ORDER BY nama_kategori ASC";
-
-                    try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection();
-                        PreparedStatement ps = conn.prepareStatement(sqlCombo);
-                        ResultSet rs = ps.executeQuery())
-                    {
-                        while (rs.next())
-                        {
-                            comboKategoriMenu.addItem(rs.getString("nama_kategori"));
-                        }
-                    }
-                    catch (SQLException e)
-                    {
-                        System.err.println("[Database Error] Gagal memuat comboKategoriMenu: " + e.getMessage());
-                    }
-                }
-
-                // 2. Logika Independen: Pemuatan tablePilihMenu (Katalog Menu & Status Real-time)
-                {
-                    /* Query dioptimasi dengan JOIN kategori_menu dan subquery EXISTS.
-                    Status ditentukan 'Habis' secara dinamis jika salah satu bahan baku 
-                    pada tabel 'resep' tidak mencukupi stoknya di tabel 'bahan'. */
-                    String queryMenu = "SELECT m.id_menu, k.nama_kategori, m.nama_menu, m.harga, " +
-                                    "CASE " +
-                                    "  WHEN EXISTS ( " +
-                                    "    SELECT 1 FROM resep r " +
-                                    "    JOIN bahan b ON r.id_bahan = b.id_bahan " +
-                                    "    WHERE r.id_menu = m.id_menu AND b.stok < r.takaran " +
-                                    "  ) THEN 'Habis' " +
-                                    "  ELSE 'Tersedia' " +
-                                    "END AS status_realtime " +
-                                    "FROM menu m " +
-                                    "JOIN kategori_menu k ON m.id_kategori = k.id_kategori";
-
-                    try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection(); 
-                        PreparedStatement ps = conn.prepareStatement(queryMenu);
-                        ResultSet rs = ps.executeQuery())
-                    {
-                        DefaultTableModel modelPilih = (DefaultTableModel) tablePilihMenu.getModel();
-                        modelPilih.setRowCount(0);
-
-                        while (rs.next())
-                        {
-                            String idMenu = rs.getString("id_menu");
-                            String namaKategori = rs.getString("nama_kategori");
-                            String namaMenu = rs.getString("nama_menu");
-                            String hargaMenu = CurrencyHelper.formatRupiah(rs.getDouble("harga"));
-                            String statusMenu = rs.getString("status_realtime");
-
-                            modelPilih.addRow(new Object[] 
-                            {
-                                idMenu,
-                                namaKategori,
-                                namaMenu,
-                                hargaMenu,
-                                statusMenu
-                            });
-                        }
-                    }
-                    catch (SQLException e)
-                    {
-                        System.err.println("[Database Error] Gagal memuat tablePilihMenu: " + e.getMessage());
-                        JOptionPane.showMessageDialog(this, "Kesalahan Database: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                    }
-                }
-
-                // 3. Logika Independen: Reset tableProsesOrderan (Keranjang Belanja)
-                {
-                    DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
-                    modelOrder.setRowCount(0);
-                }
-
+                // Tambahkan kode untuk memuat data penjualan jika diperlukan
+                setupTransaksiPenjualanFrame(); // Memuat data penjualan saat tab Kasir dipilih
                 break;
             }
             case 1: // Transaksi Kasir & Restock
             {
                 System.out.println("[DEBUG] Tab index: " + tabIndex + " - Pembelian (Purchasing)");
                 // Tambahkan kode untuk memuat data pembelian jika diperlukan
-                setupTransaksiRestockFrame(); // Memuat data pembelian saat tab Pembelian dipilih
+                setupTransaksiPembelianFrame(); // Memuat data pembelian saat tab Pembelian dipilih
                 break;
             }
         }
@@ -6183,7 +6187,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         // 4. Implementasi Delegasi OOP (Kasir -> Pesanan)
         // Menggunakan Kasir sebagai Controller untuk mendapatkan session Pesanan
         KasirController kasir = new KasirController();
-        Pesanan pesanan = kasir.inputPesanan(); // Sesuai UML: Kasir menghasilkan Pesanan
+        PesananModel pesanan = kasir.inputPesanan(); // Sesuai UML: Kasir menghasilkan Pesanan
         
         DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
         double hargaSatuan = CurrencyHelper.parseRupiah(hargaMenuStr);
@@ -6243,7 +6247,7 @@ public class DashboardFrame extends javax.swing.JFrame {
 
         // 2. Inisialisasi Model & Controller
         KasirController kasir = new KasirController();
-        Pesanan pesanan = kasir.inputPesanan();
+        PesananModel pesanan = kasir.inputPesanan();
 
         // 3. Eksekusi Logika Kurangi Item
         // Method kurangiItem mengembalikan 'true' jika Qty = 1 (sinyal hapus)
@@ -6319,7 +6323,7 @@ public class DashboardFrame extends javax.swing.JFrame {
 
         // 2. Inisialisasi Model & Controller
         KasirController kasir = new KasirController();
-        Pesanan pesanan = kasir.inputPesanan();
+        PesananModel pesanan = kasir.inputPesanan();
 
         // 3. Eksekusi Logika Tambah Item
         pesanan.tambahItem(modelOrder, selectedRow);
@@ -7422,7 +7426,9 @@ public class DashboardFrame extends javax.swing.JFrame {
             JOptionPane.YES_NO_OPTION, 
             JOptionPane.QUESTION_MESSAGE);
             
-       
+        if (konfirmasi != JOptionPane.YES_OPTION)        {
+            return;
+        }
         
         // ============================================================
         // 2. DATA EXTRACTION FROM COMPONENT METADATA
@@ -7465,7 +7471,7 @@ public class DashboardFrame extends javax.swing.JFrame {
             checkRestockSupplier.setEnabled(true);
             
             // Memanggil ulang method inisialisasi awal untuk mereset seluruh form UI & me-refresh statistik
-            setupTransaksiRestockFrame();
+            setupTransaksiPembelianFrame();;
         }
         else
         {
