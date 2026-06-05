@@ -7,10 +7,7 @@ package com.nasgor.pos.view;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
-import com.nasgor.pos.config.DatabaseConfig;
-import com.nasgor.pos.controller.BahanController;
 import com.nasgor.pos.controller.KategoriController;
-import com.nasgor.pos.model.BahanModel;
 import com.nasgor.pos.model.KategoriModel;
 
 /**

@@ -6,6 +6,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Map;
 import java.awt.Cursor;
 
 import javax.swing.JDialog;
@@ -28,10 +29,7 @@ import com.nasgor.pos.model.DetailTransaksiModel;
 import com.nasgor.pos.model.KategoriModel;
 import com.nasgor.pos.model.MenuModel;
 import com.nasgor.pos.model.PesananModel;
-import com.nasgor.pos.model.ResepModel;
-import com.nasgor.pos.model.SupplierModel;
 import com.nasgor.pos.model.TransaksiModel;
-import com.nasgor.pos.model.UserModel;
 
 import com.nasgor.pos.controller.BahanController;
 import com.nasgor.pos.controller.KasirController;
@@ -40,7 +38,6 @@ import com.nasgor.pos.controller.LoginController;
 import com.nasgor.pos.controller.MenuController;
 import com.nasgor.pos.controller.ResepController;
 import com.nasgor.pos.controller.RestockController;
-import com.nasgor.pos.controller.SupplierController;
 import com.nasgor.pos.controller.UserController;
 
 import com.nasgor.pos.utils.CurrencyHelper;
@@ -890,11 +887,12 @@ public class DashboardFrame extends javax.swing.JFrame {
             });
         }).start();
     }
+    
     public void setupLaporanPenjualanFrame() 
     {
         // 1. Inisialisasi UI & Reset State
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        
+
         labelLaporanTotalOmzet.setText("Rp 0");
         labelLaporanTotalTransaksi.setText("0");
         labelLaporanMenuTerlaris.setText("-");
@@ -1031,7 +1029,6 @@ public class DashboardFrame extends javax.swing.JFrame {
             this.setCursor(Cursor.getDefaultCursor());
         }
     }
-
     /**
      * Memuat data bahan dan mengkalkulasi status stok secara langsung.
      * Diubah menjadi PUBLIC agar bisa diakses dari frame lain (JDialog).
@@ -1879,11 +1876,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel47 = new javax.swing.JPanel();
         jLabel4 = new javax.swing.JLabel();
         labelLaporanRataRataTransaksi = new javax.swing.JLabel();
-        jPanel2 = new javax.swing.JPanel();
-        jLabel5 = new javax.swing.JLabel();
-        jLabel6 = new javax.swing.JLabel();
-        jDateChooser1 = new com.toedter.calendar.JDateChooser();
-        jButton1 = new javax.swing.JButton();
         jPanel3 = new javax.swing.JPanel();
         jLabel7 = new javax.swing.JLabel();
         jPanel4 = new javax.swing.JPanel();
@@ -1901,6 +1893,8 @@ public class DashboardFrame extends javax.swing.JFrame {
         tableLaporanDetailItem = new javax.swing.JTable();
         inputCariLogTransaksi = new javax.swing.JTextField();
         buttonClearCariLogTransaksi = new javax.swing.JButton();
+        jLabel73 = new javax.swing.JLabel();
+        buttonCetakLaporanPenjualan = new javax.swing.JButton();
         LaporanStokInventaris = new javax.swing.JPanel();
         jPanel43 = new javax.swing.JPanel();
         jLabel12 = new javax.swing.JLabel();
@@ -1936,6 +1930,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         inputCariRiwayatStokKeluar = new javax.swing.JTextField();
         buttonClearCariRiwayatStokKeluar = new javax.swing.JButton();
         jLabel67 = new javax.swing.JLabel();
+        buttonCetakLaporanPenjualan1 = new javax.swing.JButton();
         LaporanPembelian = new javax.swing.JPanel();
         jPanel48 = new javax.swing.JPanel();
         jLabel44 = new javax.swing.JLabel();
@@ -1967,6 +1962,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jLabel79 = new javax.swing.JLabel();
         jScrollPane17 = new javax.swing.JScrollPane();
         tableDetailItemPembelian = new javax.swing.JTable();
+        buttonCetakLaporanPenjualan2 = new javax.swing.JButton();
         LaporanAnalisisKeuangan = new javax.swing.JPanel();
         jLabel80 = new javax.swing.JLabel();
         jPanel59 = new javax.swing.JPanel();
@@ -2000,6 +1996,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         panelChartMetodePembayaranTren = new javax.swing.JPanel();
         jLabel96 = new javax.swing.JLabel();
         jLabel97 = new javax.swing.JLabel();
+        buttonCetakLaporanPenjualan3 = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         getContentPane().setLayout(new java.awt.GridBagLayout());
@@ -4543,50 +4540,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         LaporanPenjualan.add(jPanel47, gridBagConstraints);
 
-        jPanel2.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
-        jPanel2.setLayout(new java.awt.GridBagLayout());
-
-        jLabel5.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
-        jLabel5.setText("Laporan Penjualan");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel2.add(jLabel5, gridBagConstraints);
-
-        jLabel6.setText("jLabel6");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel2.add(jLabel6, gridBagConstraints);
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel2.add(jDateChooser1, gridBagConstraints);
-
-        jButton1.setText("Export PDF");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel2.add(jButton1, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        LaporanPenjualan.add(jPanel2, gridBagConstraints);
-
         jPanel3.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
         jPanel3.setLayout(new java.awt.GridBagLayout());
 
@@ -4811,6 +4764,30 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(0, 10, 0, 0);
         LaporanPenjualan.add(buttonClearCariLogTransaksi, gridBagConstraints);
+
+        jLabel73.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        jLabel73.setText("Laporan Penjualan");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPenjualan.add(jLabel73, gridBagConstraints);
+
+        buttonCetakLaporanPenjualan.setText("Cetak Laporan");
+        buttonCetakLaporanPenjualan.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonCetakLaporanPenjualanActionPerformed(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPenjualan.add(buttonCetakLaporanPenjualan, gridBagConstraints);
 
         tabbedLaporan.addTab("Laporan Penjualan", LaporanPenjualan);
 
@@ -5232,6 +5209,20 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         LaporanStokInventaris.add(jLabel67, gridBagConstraints);
 
+        buttonCetakLaporanPenjualan1.setText("Cetak Laporan");
+        buttonCetakLaporanPenjualan1.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonCetakLaporanPenjualan1ActionPerformed(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanStokInventaris.add(buttonCetakLaporanPenjualan1, gridBagConstraints);
+
         tabbedLaporan.addTab("Laporan Stok & Inventaris", LaporanStokInventaris);
 
         LaporanPembelian.setLayout(new java.awt.GridBagLayout());
@@ -5592,6 +5583,20 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         LaporanPembelian.add(jPanel58, gridBagConstraints);
 
+        buttonCetakLaporanPenjualan2.setText("Cetak Laporan");
+        buttonCetakLaporanPenjualan2.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonCetakLaporanPenjualan2ActionPerformed(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanPembelian.add(buttonCetakLaporanPenjualan2, gridBagConstraints);
+
         tabbedLaporan.addTab("Laporan Pembelian", LaporanPembelian);
 
         LaporanAnalisisKeuangan.setLayout(new java.awt.GridBagLayout());
@@ -5951,6 +5956,20 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         LaporanAnalisisKeuangan.add(jPanel66, gridBagConstraints);
+
+        buttonCetakLaporanPenjualan3.setText("Cetak Laporan");
+        buttonCetakLaporanPenjualan3.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                buttonCetakLaporanPenjualan3ActionPerformed(evt);
+            }
+        });
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 3;
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        LaporanAnalisisKeuangan.add(buttonCetakLaporanPenjualan3, gridBagConstraints);
 
         tabbedLaporan.addTab("Analisis Keuangan & Audit", LaporanAnalisisKeuangan);
 
@@ -8300,6 +8319,79 @@ public class DashboardFrame extends javax.swing.JFrame {
         }
     }//GEN-LAST:event_jTabbedPane1StateChanged
 
+    private void buttonCetakLaporanPenjualanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonCetakLaporanPenjualanActionPerformed
+        // TODO add your handling code here:
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+        // Membuka pipa sirkuit koneksi database MySQL
+        try (Connection conn = DatabaseConfig.getConnection())
+        {
+            /* SINKRONISASI POHON FOLDER:
+               Membaca file JRXML langsung dari dalam jalur classpath binary aplikasi (Folder src) */
+            java.io.InputStream streamLaporan = getClass().getResourceAsStream("/com/nasgor/pos/resources/reports/LaporanPenjualan.jrxml");
+            
+            // Validasi Defensif: Deteksi jika file tidak berada di lokasi package yang benar
+            if (streamLaporan == null)
+            {
+                throw new java.io.FileNotFoundException("Berkas LaporanPenjualan.jrxml tidak ditemukan di package com.nasgor.pos.resources.reports");
+            }
+
+            // Kompilasi stream JRXML menjadi biner objek laporan secara real-time
+            net.sf.jasperreports.engine.JasperReport jasperReport = 
+                net.sf.jasperreports.engine.JasperCompileManager.compileReport(streamLaporan);
+
+            // Menyiapkan map parameter kosong (Kueri SQL JRXML sudah otomatis mengikat CURRENT_DATE)
+            java.util.Map<String, Object> parameters = new java.util.HashMap<>();
+
+            // Mengisi lembar laporan dengan record data dari basis data berjalan
+            net.sf.jasperreports.engine.JasperPrint jasperPrint = 
+                net.sf.jasperreports.engine.JasperFillManager.fillReport(jasperReport, parameters, conn);
+
+            // Validasi Data Kosong: Berikan peringatan jika tidak ada data transaksi bulan ini
+            if (jasperPrint.getPages().isEmpty())
+            {
+                JOptionPane.showMessageDialog(this, 
+                    "Belum ada data rekaman transaksi penjualan pada bulan berjalan ini!", 
+                    "Data Kosong", 
+                    JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            // Menampilkan jendela pop-up pratinjau dokumen cetak (JasperViewer)
+            // CRITICAL: Parameter kedua 'false' agar jika window laporan ditutup, Dashboard Utama TIDAK ikut keluar!
+            net.sf.jasperreports.view.JasperViewer viewer = new net.sf.jasperreports.view.JasperViewer(jasperPrint, false);
+            
+            viewer.setTitle("Pratinjau Dokumen Analisis Laporan Penjualan");
+            viewer.setExtendedState(javax.swing.JFrame.MAXIMIZED_BOTH); // Langsung buka ukuran maksimal layar
+            viewer.setVisible(true);
+        }
+        catch (Exception e)
+        {
+            System.err.println("[Jasper Print Error] Kegagalan fatal sistem cetak laporan: " + e.getMessage());
+            JOptionPane.showMessageDialog(this, 
+                "Sistem gagal mencetak atau menampilkan pratinjau laporan!\nPeriksa kelengkapan file JRXML dan library JasperReports Anda.", 
+                "Sistem Error", 
+                JOptionPane.ERROR_MESSAGE);
+        }
+        finally
+        {
+            // Mengembalikan status kursor mouse ke pointer panah normal
+            this.setCursor(Cursor.getDefaultCursor());
+        }
+    }//GEN-LAST:event_buttonCetakLaporanPenjualanActionPerformed
+
+    private void buttonCetakLaporanPenjualan1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonCetakLaporanPenjualan1ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_buttonCetakLaporanPenjualan1ActionPerformed
+
+    private void buttonCetakLaporanPenjualan2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonCetakLaporanPenjualan2ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_buttonCetakLaporanPenjualan2ActionPerformed
+
+    private void buttonCetakLaporanPenjualan3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonCetakLaporanPenjualan3ActionPerformed
+        // TODO add your handling code here:
+    }//GEN-LAST:event_buttonCetakLaporanPenjualan3ActionPerformed
+
     private void buttonRestockTambahBahanActionPerformed(java.awt.event.ActionEvent evt)
     {
         // ============================================================
@@ -8479,6 +8571,10 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JPanel RestockPanel;
     private javax.swing.JPanel SupplierPanel;
     private javax.swing.JPanel UserPanel;
+    private javax.swing.JButton buttonCetakLaporanPenjualan;
+    private javax.swing.JButton buttonCetakLaporanPenjualan1;
+    private javax.swing.JButton buttonCetakLaporanPenjualan2;
+    private javax.swing.JButton buttonCetakLaporanPenjualan3;
     private javax.swing.JButton buttonClearCariBahan;
     private javax.swing.JButton buttonClearCariBukuKas;
     private javax.swing.JButton buttonClearCariKategori;
@@ -8540,8 +8636,6 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JTextField inputRestockTanggalPembelian;
     private javax.swing.JTextField inputSearchPilihMenu;
     private javax.swing.JTextField inputUangTunaiDiterima;
-    private javax.swing.JButton jButton1;
-    private com.toedter.calendar.JDateChooser jDateChooser1;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel10;
     private javax.swing.JLabel jLabel11;
@@ -8586,7 +8680,6 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel47;
     private javax.swing.JLabel jLabel48;
     private javax.swing.JLabel jLabel49;
-    private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel50;
     private javax.swing.JLabel jLabel51;
     private javax.swing.JLabel jLabel52;
@@ -8597,7 +8690,6 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel57;
     private javax.swing.JLabel jLabel58;
     private javax.swing.JLabel jLabel59;
-    private javax.swing.JLabel jLabel6;
     private javax.swing.JLabel jLabel60;
     private javax.swing.JLabel jLabel61;
     private javax.swing.JLabel jLabel62;
@@ -8612,6 +8704,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel70;
     private javax.swing.JLabel jLabel71;
     private javax.swing.JLabel jLabel72;
+    private javax.swing.JLabel jLabel73;
     private javax.swing.JLabel jLabel74;
     private javax.swing.JLabel jLabel75;
     private javax.swing.JLabel jLabel76;
@@ -8649,7 +8742,6 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JPanel jPanel17;
     private javax.swing.JPanel jPanel18;
     private javax.swing.JPanel jPanel19;
-    private javax.swing.JPanel jPanel2;
     private javax.swing.JPanel jPanel20;
     private javax.swing.JPanel jPanel21;
     private javax.swing.JPanel jPanel22;
