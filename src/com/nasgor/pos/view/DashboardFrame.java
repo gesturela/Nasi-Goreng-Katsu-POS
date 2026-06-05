@@ -1474,83 +1474,67 @@ public class DashboardFrame extends javax.swing.JFrame {
     
     public void setupTransaksiPenjualanFrame() 
     {
-        // 1. Logika Independen: Pemuatan comboKategoriMenu (Filter Kategori)
+        // 1. Pendelegasian Komponen: Pemuatan comboKategoriMenu (Filter Kategori)
         {
             comboKategoriMenu.removeAllItems();
             comboKategoriMenu.addItem("-- Semua Kategori --");
 
-            String sqlCombo = "SELECT nama_kategori FROM kategori_menu ORDER BY nama_kategori ASC";
+            // PERBAIKAN: Gunakan List<KategoriModel> sesuai dengan struktur return di KategoriController
+            KategoriController kategoriCtrl = new KategoriController();
+            java.util.List<KategoriModel> daftarKategori = kategoriCtrl.ambilSemuaKategori();
 
-            try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sqlCombo);
-                ResultSet rs = ps.executeQuery())
+            // Lakukan perulangan untuk mengekstrak objek Model menjadi teks String
+            for (KategoriModel kategori : daftarKategori)
             {
-                while (rs.next())
-                {
-                    comboKategoriMenu.addItem(rs.getString("nama_kategori"));
-                }
-            }
-            catch (SQLException e)
-            {
-                System.err.println("[Database Error] Gagal memuat comboKategoriMenu: " + e.getMessage());
+                // Mengambil nilai atribut nama melalui method getter
+                comboKategoriMenu.addItem(kategori.getNamaKategori());
             }
         }
 
-        // 2. Logika Independen: Pemuatan tablePilihMenu (Katalog Menu & Status Real-time)
+        // 2. Pendelegasian Komponen: Pemuatan tablePilihMenu (Katalog Menu & Status Real-time)
         {
-            /* Query dioptimasi dengan JOIN kategori_menu dan subquery EXISTS.
-            Status ditentukan 'Habis' secara dinamis jika salah satu bahan baku 
-            pada tabel 'resep' tidak mencukupi stoknya di tabel 'bahan'. */
-            String queryMenu = "SELECT m.id_menu, k.nama_kategori, m.nama_menu, m.harga, " +
-                            "CASE " +
-                            "  WHEN EXISTS ( " +
-                            "    SELECT 1 FROM resep r " +
-                            "    JOIN bahan b ON r.id_bahan = b.id_bahan " +
-                            "    WHERE r.id_menu = m.id_menu AND b.stok < r.takaran " +
-                            "  ) THEN 'Habis' " +
-                            "  ELSE 'Tersedia' " +
-                            "END AS status_realtime " +
-                            "FROM menu m " +
-                            "JOIN kategori_menu k ON m.id_kategori = k.id_kategori";
+            DefaultTableModel modelPilih = (DefaultTableModel) tablePilihMenu.getModel();
+            modelPilih.setRowCount(0);
 
-            try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection(); 
-                PreparedStatement ps = conn.prepareStatement(queryMenu);
-                ResultSet rs = ps.executeQuery())
+            // PERBAIKAN: Gunakan MenuController dan MenuModel aktual yang telah didefinisikan
+            MenuController menuCtrl = new MenuController();
+            java.util.List<MenuModel> katalogMenu = menuCtrl.ambilSemuaMenu();
+
+            // Memeriksa penanganan interaksi jika koneksi gagal atau tabel kosong
+            if (katalogMenu.isEmpty())
             {
-                DefaultTableModel modelPilih = (DefaultTableModel) tablePilihMenu.getModel();
-                modelPilih.setRowCount(0);
-
-                while (rs.next())
+                JOptionPane.showMessageDialog(this, 
+                    "Gagal memuat katalog menu atau data kosong. Periksa koneksi basis data server!", 
+                    "Peringatan Sistem", 
+                    JOptionPane.WARNING_MESSAGE);
+            }
+            else
+            {
+                for (MenuModel menu : katalogMenu)
                 {
-                    String idMenu = rs.getString("id_menu");
-                    String namaKategori = rs.getString("nama_kategori");
-                    String namaMenu = rs.getString("nama_menu");
-                    String hargaMenu = CurrencyHelper.formatRupiah(rs.getDouble("harga"));
-                    String statusMenu = rs.getString("status_realtime");
+                    // Melakukan konversi format mata uang rupiah di sisi tampilan
+                    String hargaFormat = CurrencyHelper.formatRupiah(menu.getHarga());
 
+                    // PERBAIKAN: Sesuaikan penataan array Object dengan getter milik MenuModel
                     modelPilih.addRow(new Object[] 
                     {
-                        idMenu,
-                        namaKategori,
-                        namaMenu,
-                        hargaMenu,
-                        statusMenu
+                        menu.getIdMenu(),
+                        menu.getIdKategori(), // Menggunakan ID Kategori karena MenuModel membawa idKategori
+                        menu.getNamaMenu(),
+                        hargaFormat,
+                        menu.getStatusTersedia() // Menggunakan getStatusTersedia() sesuai properti objek
                     });
                 }
             }
-            catch (SQLException e)
-            {
-                System.err.println("[Database Error] Gagal memuat tablePilihMenu: " + e.getMessage());
-                JOptionPane.showMessageDialog(this, "Kesalahan Database: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            }
         }
 
-        // 3. Logika Independen: Reset tableProsesOrderan (Keranjang Belanja)
+        // 3. Logika Antarmuka: Reset tableProsesOrderan (Keranjang Belanja)
         {
             DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
             modelOrder.setRowCount(0);
         }
     }
+
     /** 
      * Melakukan setup awal untuk form transaksi pembelian bahan.
      * Melakukan reset UI, sinkronisasi data, dan inisialisasi komponen terkait.
@@ -2103,6 +2087,11 @@ public class DashboardFrame extends javax.swing.JFrame {
         jTabbedPane1.setTabPlacement(javax.swing.JTabbedPane.LEFT);
         jTabbedPane1.setFocusable(false);
         jTabbedPane1.setPreferredSize(new java.awt.Dimension(800, 600));
+        jTabbedPane1.addChangeListener(new javax.swing.event.ChangeListener() {
+            public void stateChanged(javax.swing.event.ChangeEvent evt) {
+                jTabbedPane1StateChanged(evt);
+            }
+        });
 
         NavigasiMaster.setLayout(new java.awt.GridBagLayout());
 
@@ -2308,7 +2297,7 @@ public class DashboardFrame extends javax.swing.JFrame {
                 return canEdit [columnIndex];
             }
         });
-        tableMasterBahan.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+        tableMasterBahan.setCursor(new java.awt.Cursor(java.awt.Cursor.DEFAULT_CURSOR));
         tableMasterBahan.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         tableMasterBahan.getTableHeader().setResizingAllowed(false);
         tableMasterBahan.getTableHeader().setReorderingAllowed(false);
@@ -8283,6 +8272,33 @@ public class DashboardFrame extends javax.swing.JFrame {
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
         tableBukuKasTerpadu.setRowSorter(sorter);
     }//GEN-LAST:event_buttonClearCariBukuKasActionPerformed
+
+    private void jTabbedPane1StateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_jTabbedPane1StateChanged
+        // TODO add your handling code here:
+
+        int tabIndex = tabbedMaster.getSelectedIndex();
+        
+        System.out.println("[DEBUG] Tab index: " + tabIndex);
+
+        switch (tabIndex) 
+        {
+            case 0:
+            {
+                setupMasterBahanFrame();
+                return;
+            }
+            case 1:
+            {
+                setupTransaksiPenjualanFrame();
+                return;
+            }
+            case 2:
+            {
+                setupLaporanPenjualanFrame();
+                return;
+            }
+        }
+    }//GEN-LAST:event_jTabbedPane1StateChanged
 
     private void buttonRestockTambahBahanActionPerformed(java.awt.event.ActionEvent evt)
     {
