@@ -8371,14 +8371,14 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_checkRestockPilihBahanItemStateChanged
 
     private void buttonLogoutActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonLogoutActionPerformed
-        // TODO add your handling code here:
+        
 
         LoginController.logout();
         this.dispose(); // Menutup DashboardFrame saat logout
     }//GEN-LAST:event_buttonLogoutActionPerformed
 
     private void inputCariBahanFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariBahanFocusGained
-        // TODO add your handling code here:
+        
         if (inputCariBahan.getText().equals("Masukkan kata pencarian...")) 
         {
             inputCariBahan.setForeground(Color.BLACK);
@@ -8387,7 +8387,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariBahanFocusGained
 
     private void inputCariBahanFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariBahanFocusLost
-        // TODO add your handling code here:
+        
         if (inputCariBahan.getText().isEmpty())
         {
             inputCariBahan.setForeground(Color.GRAY);
@@ -8396,7 +8396,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariBahanFocusLost
 
     private void inputCariBahanKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariBahanKeyReleased
-        // TODO add your handling code here:
+        
         
         String keyword = inputCariBahan.getText().trim();
         DefaultTableModel model = (DefaultTableModel) tableMasterBahan.getModel();
@@ -8411,7 +8411,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariBahanKeyReleased
 
     private void buttonClearCariBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariBahanActionPerformed
-        // TODO add your handling code here:
+        
 
         inputCariBahan.setText("Masukkan kata pencarian...");
         inputCariBahan.setForeground(Color.GRAY);
@@ -8422,7 +8422,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonClearCariBahanActionPerformed
 
     private void inputCariKategoriFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariKategoriFocusGained
-        // TODO add your handling code here:
+        
 
         if (inputCariKategori.getText().equals("Masukkan kata pencarian...")) 
         {
@@ -8432,7 +8432,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariKategoriFocusGained
 
     private void inputCariKategoriFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariKategoriFocusLost
-        // TODO add your handling code here:
+        
         if (inputCariKategori.getText().isEmpty())
         {
             inputCariKategori.setForeground(Color.GRAY);
@@ -8441,7 +8441,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariKategoriFocusLost
 
     private void inputCariKategoriKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariKategoriKeyReleased
-        // TODO add your handling code here:
+        
         String keyword = inputCariKategori.getText().trim();
         DefaultTableModel model = (DefaultTableModel) tableMasterKategori.getModel();
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
@@ -8451,7 +8451,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariKategoriKeyReleased
 
     private void buttonClearCariKategoriActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariKategoriActionPerformed
-        // TODO add your handling code here:
+        
         inputCariKategori.setText("Masukkan kata pencarian...");
         inputCariKategori.setForeground(Color.GRAY);
 
@@ -8461,7 +8461,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonClearCariKategoriActionPerformed
 
     private void inputCariMenuFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariMenuFocusGained
-        // TODO add your handling code here:
+        
         if (inputCariMenu.getText().equals("Masukkan kata pencarian...")) 
         {
             inputCariMenu.setForeground(Color.BLACK);
@@ -8470,7 +8470,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariMenuFocusGained
 
     private void inputCariMenuFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariMenuFocusLost
-        // TODO add your handling code here:
+        
         if (inputCariMenu.getText().isEmpty())
         {
             inputCariMenu.setForeground(Color.GRAY);
@@ -8479,7 +8479,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariMenuFocusLost
 
     private void inputCariMenuKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariMenuKeyReleased
-        // TODO add your handling code here:
+        
         String keyword = inputCariMenu.getText().trim();
         DefaultTableModel model = (DefaultTableModel) tableMasterMenu.getModel();
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
@@ -8489,7 +8489,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariMenuKeyReleased
 
     private void buttonClearCariMenuActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariMenuActionPerformed
-        // TODO add your handling code here:
+        
         inputCariMenu.setText("Masukkan kata pencarian...");
         inputCariMenu.setForeground(Color.GRAY);
 
@@ -8499,7 +8499,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonClearCariMenuActionPerformed
 
     private void inputCariResepFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariResepFocusGained
-        // TODO add your handling code here:
+        
         if (inputCariResep.getText().equals("Masukkan kata pencarian...")) 
         {
             inputCariResep.setForeground(Color.BLACK);
@@ -8508,7 +8508,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariResepFocusGained
 
     private void inputCariResepFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariResepFocusLost
-        // TODO add your handling code here:
+        
         if (inputCariResep.getText().isEmpty())
         {
             inputCariResep.setForeground(Color.GRAY);
@@ -8517,7 +8517,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariResepFocusLost
 
     private void inputCariResepKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariResepKeyReleased
-        // TODO add your handling code here:
+        
         String keyword = inputCariResep.getText().trim();
         DefaultTableModel model = (DefaultTableModel) tableMasterResep.getModel();
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
@@ -8527,7 +8527,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariResepKeyReleased
 
     private void buttonClearCariResetActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariResetActionPerformed
-        // TODO add your handling code here:
+        
         inputCariResep.setText("Masukkan kata pencarian...");
         inputCariResep.setForeground(Color.GRAY);
         DefaultTableModel model = (DefaultTableModel) tableMasterResep.getModel();
@@ -8536,7 +8536,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonClearCariResetActionPerformed
 
     private void inputCariSupplierFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariSupplierFocusGained
-        // TODO add your handling code here:
+        
         if (inputCariSupplier.getText().equals("Masukkan kata pencarian...")) 
         {
             inputCariSupplier.setForeground(Color.BLACK);
@@ -8545,7 +8545,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariSupplierFocusGained
 
     private void inputCariSupplierFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariSupplierFocusLost
-        // TODO add your handling code here:
+        
         if (inputCariSupplier.getText().isEmpty())
         {
             inputCariSupplier.setForeground(Color.GRAY);
@@ -8554,7 +8554,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariSupplierFocusLost
 
     private void inputCariSupplierKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariSupplierKeyReleased
-        // TODO add your handling code here:
+        
         String keyword = inputCariSupplier.getText().trim();
         DefaultTableModel model = (DefaultTableModel) tableMasterSupplier.getModel();
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
@@ -8564,7 +8564,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariSupplierKeyReleased
 
     private void inputClearCariSupplierActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_inputClearCariSupplierActionPerformed
-        // TODO add your handling code here:
+        
         inputCariSupplier.setText("Masukkan kata pencarian...");
         inputCariSupplier.setForeground(Color.GRAY);
         DefaultTableModel model = (DefaultTableModel) tableMasterSupplier.getModel();
@@ -8573,7 +8573,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputClearCariSupplierActionPerformed
 
     private void inputCariUsernameFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariUsernameFocusGained
-        // TODO add your handling code here:
+        
         if (inputCariUsername.getText().equals("Masukkan kata pencarian...")) 
         {
             inputCariUsername.setForeground(Color.BLACK);
@@ -8582,7 +8582,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariUsernameFocusGained
 
     private void inputCariUsernameFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariUsernameFocusLost
-        // TODO add your handling code here:
+        
         if (inputCariUsername.getText().isEmpty())
         {
             inputCariUsername.setForeground(Color.GRAY);
@@ -8591,7 +8591,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariUsernameFocusLost
 
     private void inputCariUsernameKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariUsernameKeyReleased
-        // TODO add your handling code here:
+        
         String keyword = inputCariUsername.getText().trim();
         DefaultTableModel model = (DefaultTableModel) tableMasterUser.getModel();
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
@@ -8601,7 +8601,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariUsernameKeyReleased
 
     private void buttonClearCariUsernameActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariUsernameActionPerformed
-        // TODO add your handling code here:
+        
         inputCariUsername.setText("Masukkan kata pencarian...");
         inputCariUsername.setForeground(Color.GRAY);
         DefaultTableModel model = (DefaultTableModel) tableMasterUser.getModel();
@@ -8610,7 +8610,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonClearCariUsernameActionPerformed
 
     private void buttonRestockHapusBahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonRestockHapusBahanActionPerformed
-        // TODO add your handling code here:
+        
 
         int selectedRow = tableRestockTransaksi.getSelectedRow();
         if (selectedRow == -1) 
@@ -8649,7 +8649,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonRestockHapusBahanActionPerformed
 
     private void inputCariLogTransaksiFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariLogTransaksiFocusGained
-        // TODO add your handling code here:
+        
         
         if (inputCariLogTransaksi.getText().equals("Masukkan kata pencarian...")) 
         {
@@ -8659,7 +8659,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariLogTransaksiFocusGained
 
     private void inputCariLogTransaksiFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariLogTransaksiFocusLost
-        // TODO add your handling code here:
+        
         if (inputCariLogTransaksi.getText().isEmpty())
         {
             inputCariLogTransaksi.setForeground(Color.GRAY);
@@ -8668,7 +8668,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariLogTransaksiFocusLost
 
     private void inputCariLogTransaksiKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariLogTransaksiKeyReleased
-        // TODO add your handling code here:
+        
         String keyword = inputCariLogTransaksi.getText().trim();
         DefaultTableModel model = (DefaultTableModel) tabelLaporanLogTransaksi.getModel();
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
@@ -8678,7 +8678,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariLogTransaksiKeyReleased
 
     private void buttonClearCariLogTransaksiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariLogTransaksiActionPerformed
-        // TODO add your handling code here:
+        
         inputCariLogTransaksi.setText("Masukkan kata pencarian...");
         inputCariLogTransaksi.setForeground(Color.GRAY);
         DefaultTableModel model = (DefaultTableModel) tabelLaporanLogTransaksi.getModel();
@@ -8687,7 +8687,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonClearCariLogTransaksiActionPerformed
 
     private void inputCariRiwayatStokMasukFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariRiwayatStokMasukFocusGained
-        // TODO add your handling code here:
+        
         if (inputCariRiwayatStokMasuk.getText().equals("Masukkan kata pencarian...")) 
         {
             inputCariRiwayatStokMasuk.setForeground(Color.BLACK);
@@ -8696,7 +8696,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariRiwayatStokMasukFocusGained
 
     private void inputCariRiwayatStokMasukFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariRiwayatStokMasukFocusLost
-        // TODO add your handling code here:
+        
         if (inputCariRiwayatStokMasuk.getText().isEmpty())
         {
             inputCariRiwayatStokMasuk.setForeground(Color.GRAY);
@@ -8705,7 +8705,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariRiwayatStokMasukFocusLost
 
     private void inputCariRiwayatStokMasukKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariRiwayatStokMasukKeyReleased
-        // TODO add your handling code here:
+        
         String keyword = inputCariRiwayatStokMasuk.getText().trim();
         DefaultTableModel model = (DefaultTableModel) tableRiwayatStokMasuk.getModel();
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
@@ -8715,7 +8715,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariRiwayatStokMasukKeyReleased
 
     private void buttonClearCariRiwayatStokMasukActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariRiwayatStokMasukActionPerformed
-        // TODO add your handling code here:
+        
         inputCariRiwayatStokMasuk.setText("Masukkan kata pencarian...");
         inputCariRiwayatStokMasuk.setForeground(Color.GRAY);
         DefaultTableModel model = (DefaultTableModel) tableRiwayatStokMasuk.getModel();
@@ -8724,7 +8724,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonClearCariRiwayatStokMasukActionPerformed
 
     private void inputCariRiwayatStokKeluarFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariRiwayatStokKeluarFocusGained
-        // TODO add your handling code here:
+        
         if (inputCariRiwayatStokKeluar.getText().equals("Masukkan kata pencarian...")) 
         {
             inputCariRiwayatStokKeluar.setForeground(Color.BLACK);
@@ -8733,7 +8733,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariRiwayatStokKeluarFocusGained
 
     private void inputCariRiwayatStokKeluarFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariRiwayatStokKeluarFocusLost
-        // TODO add your handling code here:
+        
         if (inputCariRiwayatStokKeluar.getText().isEmpty())
         {
             inputCariRiwayatStokKeluar.setForeground(Color.GRAY);
@@ -8742,7 +8742,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariRiwayatStokKeluarFocusLost
 
     private void inputCariRiwayatStokKeluarKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariRiwayatStokKeluarKeyReleased
-        // TODO add your handling code here:
+        
         String keyword = inputCariRiwayatStokKeluar.getText().trim();
         DefaultTableModel model = (DefaultTableModel) tableRiwayatStokKeluar.getModel();
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
@@ -8752,7 +8752,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariRiwayatStokKeluarKeyReleased
 
     private void buttonClearCariRiwayatStokKeluarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariRiwayatStokKeluarActionPerformed
-        // TODO add your handling code here:
+        
         inputCariRiwayatStokKeluar.setText("Masukkan kata pencarian...");
         inputCariRiwayatStokKeluar.setForeground(Color.GRAY);
         DefaultTableModel model = (DefaultTableModel) tableRiwayatStokKeluar.getModel();
@@ -8761,7 +8761,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonClearCariRiwayatStokKeluarActionPerformed
 
     private void inputCariLogPembelianFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariLogPembelianFocusGained
-        // TODO add your handling code here:
+        
         if (inputCariLogPembelian.getText().equals("Masukkan kata pencarian...")) 
         {
             inputCariLogPembelian.setForeground(Color.BLACK);
@@ -8770,7 +8770,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariLogPembelianFocusGained
 
     private void inputCariLogPembelianFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariLogPembelianFocusLost
-        // TODO add your handling code here:
+        
         if (inputCariLogPembelian.getText().isEmpty())
         {
             inputCariLogPembelian.setForeground(Color.GRAY);
@@ -8779,7 +8779,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariLogPembelianFocusLost
 
     private void inputCariLogPembelianKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariLogPembelianKeyReleased
-        // TODO add your handling code here:
+        
         String keyword = inputCariLogPembelian.getText().trim();
         DefaultTableModel model = (DefaultTableModel) tableLogPembelian.getModel();
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
@@ -8789,7 +8789,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariLogPembelianKeyReleased
 
     private void buttonClearCariLogPembelianActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariLogPembelianActionPerformed
-        // TODO add your handling code here:
+        
         inputCariLogPembelian.setText("Masukkan kata pencarian...");
         inputCariLogPembelian.setForeground(Color.GRAY);
         DefaultTableModel model = (DefaultTableModel) tableLogPembelian.getModel();
@@ -8798,7 +8798,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonClearCariLogPembelianActionPerformed
 
     private void inputCariBukuKasFocusGained(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariBukuKasFocusGained
-        // TODO add your handling code here:
+        
         if (inputCariBukuKas.getText().equals("Masukkan kata pencarian...")) 
         {
             inputCariBukuKas.setForeground(Color.BLACK);
@@ -8807,7 +8807,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariBukuKasFocusGained
 
     private void inputCariBukuKasFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_inputCariBukuKasFocusLost
-        // TODO add your handling code here:
+        
         if (inputCariBukuKas.getText().isEmpty())
         {
             inputCariBukuKas.setForeground(Color.GRAY);
@@ -8816,7 +8816,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariBukuKasFocusLost
 
     private void inputCariBukuKasKeyReleased(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_inputCariBukuKasKeyReleased
-        // TODO add your handling code here:
+        
         String keyword = inputCariBukuKas.getText().trim();
         DefaultTableModel model = (DefaultTableModel) tableBukuKasTerpadu.getModel();
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
@@ -8826,7 +8826,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_inputCariBukuKasKeyReleased
 
     private void buttonClearCariBukuKasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonClearCariBukuKasActionPerformed
-        // TODO add your handling code here:
+        
         inputCariBukuKas.setText("Masukkan kata pencarian...");
         inputCariBukuKas.setForeground(Color.GRAY);
         DefaultTableModel model = (DefaultTableModel) tableBukuKasTerpadu.getModel();
@@ -8835,7 +8835,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonClearCariBukuKasActionPerformed
 
     private void jTabbedPane1StateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_jTabbedPane1StateChanged
-        // TODO add your handling code here:
+        
 
         int tabIndex = jTabbedPane1.getSelectedIndex();
         
@@ -8871,7 +8871,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_jTabbedPane1StateChanged
 
     private void buttonCetakLaporanPenjualanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonCetakLaporanPenjualanActionPerformed
-        // TODO add your handling code here:
+        
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 
         // Membuka pipa sirkuit koneksi database MySQL
@@ -8932,15 +8932,15 @@ public class DashboardFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_buttonCetakLaporanPenjualanActionPerformed
 
     private void buttonCetakLaporanPenjualan1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonCetakLaporanPenjualan1ActionPerformed
-        // TODO add your handling code here:
+        
     }//GEN-LAST:event_buttonCetakLaporanPenjualan1ActionPerformed
 
     private void buttonCetakLaporanPenjualan2ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonCetakLaporanPenjualan2ActionPerformed
-        // TODO add your handling code here:
+        
     }//GEN-LAST:event_buttonCetakLaporanPenjualan2ActionPerformed
 
     private void buttonCetakLaporanPenjualan3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonCetakLaporanPenjualan3ActionPerformed
-        // TODO add your handling code here:
+        
     }//GEN-LAST:event_buttonCetakLaporanPenjualan3ActionPerformed
 
     private void buttonRestockTambahBahanActionPerformed(java.awt.event.ActionEvent evt)

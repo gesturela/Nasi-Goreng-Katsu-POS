@@ -6,5 +6,6 @@
         "exclude": [
             "lib/flatlaf-intellij-themes-3.7.1.jar"
         ]
-    }
+    },
+    "java.compile.nullAnalysis.mode": "automatic"
 }
