@@ -9,6 +9,9 @@ import javax.swing.JOptionPane;
 import java.awt.Cursor;
 import javax.swing.SwingUtilities;
 import java.awt.Window;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Connection;
 
 /**
  *
@@ -36,14 +39,14 @@ public class EditResepFrame extends javax.swing.JDialog {
 
     public void addSatuanToCombo(String nama) 
     {
-        checkSatuanTakaran.addItem(nama);
+        inputSatuanTakaran.setText(nama);
     }
 
     public void clearComboBoxes() 
     {
         checkNamaMenu.removeAllItems();
         checkNamaBahan.removeAllItems();
-        checkSatuanTakaran.removeAllItems();
+        inputSatuanTakaran.setText("");
     }
 
     /**
@@ -73,11 +76,10 @@ public class EditResepFrame extends javax.swing.JDialog {
         }
 
         // 3. Validasi Seleksi Satuan
-        checkSatuanTakaran.setSelectedItem(satuan);
-        if (checkSatuanTakaran.getSelectedIndex() == -1 && satuan != null)
+        inputSatuanTakaran.setText(satuan);
+        if (inputSatuanTakaran.getText().isEmpty() && satuan != null)
         {
-            checkSatuanTakaran.addItem(satuan);
-            checkSatuanTakaran.setSelectedItem(satuan);
+            inputSatuanTakaran.setText(satuan);
         }
     }
 
@@ -99,11 +101,11 @@ public class EditResepFrame extends javax.swing.JDialog {
         jLabel3 = new javax.swing.JLabel();
         inputTakaran = new javax.swing.JTextField();
         jLabel4 = new javax.swing.JLabel();
-        checkSatuanTakaran = new javax.swing.JComboBox<>();
         buttonSimpanEditResep = new javax.swing.JButton();
         buttonBatalEditResep = new javax.swing.JButton();
         jLabel5 = new javax.swing.JLabel();
         inputIdResep = new javax.swing.JTextField();
+        inputSatuanTakaran = new javax.swing.JTextField();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         getContentPane().setLayout(new java.awt.GridBagLayout());
@@ -180,15 +182,6 @@ public class EditResepFrame extends javax.swing.JDialog {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         getContentPane().add(jLabel4, gridBagConstraints);
 
-        checkSatuanTakaran.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Gram (gr)", "Mililiter (ml)", "Butir (btr)", "Pieces (pcs)", "Buah (bh)", "Sendok Makan (sdm)", "Sendok Teh (sdt)", "Siung (siung)", "Iris (iris)", "Lembar (lbr)", "Batang (btg)", "Bungkus (bks)", "Pack (pack)", "Ruas (ruas)", "Jumput (jmpt)", "Kilogram (kg)", "Liter (l)" }));
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 5;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        getContentPane().add(checkSatuanTakaran, gridBagConstraints);
-
         buttonSimpanEditResep.setText("Simpan");
         buttonSimpanEditResep.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -240,6 +233,17 @@ public class EditResepFrame extends javax.swing.JDialog {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         getContentPane().add(inputIdResep, gridBagConstraints);
 
+        inputSatuanTakaran.setEditable(false);
+        inputSatuanTakaran.setBackground(java.awt.Color.lightGray);
+        inputSatuanTakaran.setFocusable(false);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 5;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        getContentPane().add(inputSatuanTakaran, gridBagConstraints);
+
         pack();
     }// </editor-fold>//GEN-END:initComponents
 
@@ -252,96 +256,103 @@ public class EditResepFrame extends javax.swing.JDialog {
     private void buttonSimpanEditResepActionPerformed(java.awt.event.ActionEvent evt)
     {//GEN-FIRST:event_buttonSimpanEditResepActionPerformed
 
+        // 1. Ekstraksi Data Input UI
         String idResep = inputIdResep.getText().trim();
         String namaMenu = (checkNamaMenu.getSelectedItem() != null) ? checkNamaMenu.getSelectedItem().toString().trim() : null;
         String namaBahan = (checkNamaBahan.getSelectedItem() != null) ? checkNamaBahan.getSelectedItem().toString().trim() : null;
         String rawTakaran = inputTakaran.getText().trim();
-        String satuan = (checkSatuanTakaran.getSelectedItem() != null) ? checkSatuanTakaran.getSelectedItem().toString().trim() : null;
+        String satuan = (inputSatuanTakaran.getText() != null) ? inputSatuanTakaran.getText().trim() : null;
 
+        // 2. Validasi Input Kosong
         if (idResep.isEmpty() || namaMenu == null || namaBahan == null || rawTakaran.isEmpty() || satuan == null) 
         {
-            JOptionPane.showMessageDialog(this, 
-                "Seluruh field data input resep wajib diisi!", 
-                "Validasi Gagal", 
-                JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Seluruh field data input resep wajib diisi!", "Validasi Gagal", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
+        // 3. Validasi Angka Takaran
         double takaran = 0.0;
         try 
         {
             takaran = Double.parseDouble(rawTakaran);
             if (takaran <= 0) 
             {
-                JOptionPane.showMessageDialog(this, 
-                    "Nominal takaran porsi bahan harus berupa angka positif di atas nol!", 
-                    "Validasi Gagal", 
-                    JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Nominal takaran porsi bahan harus berupa angka positif di atas nol!", "Validasi Gagal", JOptionPane.WARNING_MESSAGE);
                 return;
             }
         } 
         catch (NumberFormatException e) 
         {
-            JOptionPane.showMessageDialog(this, 
-                "Format pengisian takaran tidak valid! Gunakan format angka numerik desimal.", 
-                "Validasi Gagal", 
-                JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Format pengisian takaran tidak valid! Gunakan format angka numerik desimal.", "Validasi Gagal", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        ResepModel resepEdit = new ResepModel();
-        resepEdit.setIdResep(idResep);
-        resepEdit.setNamaMenu(namaMenu);   
-        resepEdit.setNamaBahan(namaBahan); 
-        resepEdit.setTakaran(takaran);
-        resepEdit.setSatuanTakaran(satuan);
-
-        ResepController controller = new ResepController();
-
         this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        boolean isSukses = false;
+        String idMenu = null;
+        String idBahan = null;
 
-        try
+        // 4. Transformasi Nama Menjadi ID Secara Real-Time ke Database
+        String sqlLookup = "SELECT " +
+                           "  (SELECT id_menu FROM menu WHERE nama_menu = ?) AS id_menu, " +
+                           "  (SELECT id_bahan FROM bahan WHERE nama_bahan = ?) AS id_bahan";
+
+        try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection();
+             PreparedStatement psL = conn.prepareStatement(sqlLookup)) 
         {
-            isSukses = controller.ubahResep(resepEdit);
+            psL.setString(1, namaMenu);
+            psL.setString(2, namaBahan);
+
+            try (ResultSet rsL = psL.executeQuery()) {
+                if (rsL.next()) {
+                    idMenu = rsL.getString("id_menu");
+                    idBahan = rsL.getString("id_bahan");
+                }
+            }
+
+            // Proteksi jika relasi master data rusak atau tidak ditemukan
+            if (idMenu == null || idBahan == null) {
+                JOptionPane.showMessageDialog(this, "Gagal memproses data! Nama Menu atau Nama Bahan tidak terdaftar dalam sistem master.", "Data Tidak Ditemukan", JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            // 5. Pemetaan Objek Model Menggunakan Atribut ID Aktual
+            ResepModel resepEdit = new ResepModel();
+            resepEdit.setIdResep(idResep);
+            resepEdit.setIdMenu(idMenu);       // ID Menu berhasil didapatkan dan dikirim
+            resepEdit.setIdBahan(idBahan);     // ID Bahan berhasil didapatkan dan dikirim
+            resepEdit.setTakaran(takaran);
+            resepEdit.setSatuanTakaran(satuan);
+
+            // Jalankan instruksi update data melalui Controller
+            ResepController controller = new ResepController();
+            boolean isSukses = controller.ubahResep(resepEdit);
 
             if (isSukses) 
             {
-                JOptionPane.showMessageDialog(this, 
-                    "Komposisi takaran resep berhasil diperbarui!", 
-                    "Sukses", 
-                    JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Komposisi takaran resep berhasil diperbarui!", "Sukses", JOptionPane.INFORMATION_MESSAGE);
 
+                // Sinkronisasi pembaruan visual ke Frame Utama (Dashboard)
                 Window parentWindow = SwingUtilities.getWindowAncestor(this);
-                
-                if (parentWindow instanceof DashboardFrame)
-                {
+                if (parentWindow instanceof DashboardFrame) {
                     ((DashboardFrame) parentWindow).setupMasterResepFrame();
-                }
-                else if (this.getParent() instanceof DashboardFrame)
-                {
+                } else if (this.getParent() instanceof DashboardFrame) {
                     ((DashboardFrame) this.getParent()).setupMasterResepFrame();
                 }
 
-                this.dispose();
+                this.dispose(); // Tutup dialog edit resep
             } 
             else 
             {
-                JOptionPane.showMessageDialog(this, 
-                    "Gagal memperbarui data resep.\nPastikan relasi Nama Menu, Bahan, dan ID Resep valid di database.", 
-                    "Update Gagal", 
-                    JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Gagal memperbarui data resep.\nPastikan komposisi resep tidak duplikat di database.", "Update Gagal", JOptionPane.ERROR_MESSAGE);
             }
-        }
-        catch (Exception e)
+
+        } 
+        catch (Exception e) 
         {
             System.err.println("[UI Error] Kegagalan sistem runtime pada Form Edit Resep: " + e.getMessage());
-            JOptionPane.showMessageDialog(this, 
-                "Terjadi kesalahan sistem internal:\n" + e.getMessage(), 
-                "System Error", 
-                JOptionPane.ERROR_MESSAGE);
-        }
-        finally
+            JOptionPane.showMessageDialog(this, "Terjadi kesalahan sistem internal:\n" + e.getMessage(), "System Error", JOptionPane.ERROR_MESSAGE);
+        } 
+        finally 
         {
             this.setCursor(Cursor.getDefaultCursor());
         }
@@ -394,8 +405,8 @@ public class EditResepFrame extends javax.swing.JDialog {
     private javax.swing.JButton buttonSimpanEditResep;
     private javax.swing.JComboBox<String> checkNamaBahan;
     private javax.swing.JComboBox<String> checkNamaMenu;
-    private javax.swing.JComboBox<String> checkSatuanTakaran;
     private javax.swing.JTextField inputIdResep;
+    private javax.swing.JTextField inputSatuanTakaran;
     private javax.swing.JTextField inputTakaran;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel2;

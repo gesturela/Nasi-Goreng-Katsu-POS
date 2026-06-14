@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" 
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" 
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" 
+              name="StrukKasirThermal58mm" 
+              pageWidth="226" pageHeight="842" 
+              columnWidth="206" leftMargin="10" rightMargin="10" topMargin="10" bottomMargin="10" 
+              isIgnorePagination="true">
+    
+    <property name="com.jaspersoft.studio.data.defaultdataadapter" value="One Empty Record"/>
+    
+    <parameter name="id_transaksi" class="java.lang.String"/>
+    <parameter name="nama_kasir" class="java.lang.String"/>
+    <parameter name="tanggal" class="java.lang.String"/>
+    <parameter name="total_harga" class="java.lang.String"/>
+    <parameter name="metode_bayar" class="java.lang.String"/>
+    <parameter name="uang_bayar" class="java.lang.String"/>
+    <parameter name="kembalian" class="java.lang.String"/>
+
+    <field name="id_detail_transaksi" class="java.lang.String"/>
+    <field name="nama_menu" class="java.lang.String"/>
+    <field name="jumlah" class="java.lang.Integer"/>
+    <field name="harga_snapshot" class="java.lang.Double"/>
+    <field name="subtotal" class="java.lang.Double"/>
+
+    <title>
+        <band height="125" splitType="Stretch">
+            <staticText>
+                <reportElement x="0" y="0" width="206" height="18" uuid="9b1a2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="14" isBold="true"/>
+                </textElement>
+                <text><![CDATA[NASGORKATSU]]></text>
+            </staticText>
+            
+            <staticText>
+                <reportElement x="0" y="18" width="206" height="12" uuid="8a9b0c1d-2e3f-4a5b-6c7d-8e9f0a1b2c3d"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="9" isBold="true"/>
+                </textElement>
+                <text><![CDATA[CABANG BEKASI - PEJUANG]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="0" y="30" width="206" height="24" uuid="11223344-5566-7788-9900-aabbccddeeff"/>
+                <textElement textAlignment="Center" verticalAlignment="Top">
+                    <font fontName="SansSerif" size="8"/>
+                </textElement>
+                <text><![CDATA[Jl. Pejuang Jaya No.179, RT.08/RW.012, Pejuang, Kecamatan Medan Satria, Kota Bks, Jawa Barat 17131]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="0" y="54" width="206" height="12" uuid="ffeeddcc-bbaa-0099-8877-665544332211"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="8" isItalic="false"/>
+                </textElement>
+                <text><![CDATA[Telp/WA: 0813-8185-2384]]></text>
+            </staticText>
+            
+            <line>
+                <reportElement x="0" y="70" width="206" height="1" uuid="7a8b9c0d-1e2f-3a4b-5c6d-7e8f9a0b1c2d"/>
+                <graphicElement>
+                    <pen lineWidth="1.0" lineStyle="Dashed"/>
+                </graphicElement>
+            </line>
+            
+            <textField>
+                <reportElement x="0" y="75" width="206" height="12" uuid="6b7c8d9e-0f1a-2b3c-4d5e-6f7a8b9c0d1e"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="Monospaced" size="8" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["TRX ID : " + $P{id_transaksi}]]></textFieldExpression>
+            </textField>
+            
+            <textField>
+                <reportElement x="0" y="87" width="206" height="12" uuid="5c6d7e8f-9a0b-1c2d-3e4f-5a6b7c8d9e0f"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="Monospaced" size="8"/>
+                </textElement>
+                <textFieldExpression><![CDATA["KASIR  : " + $P{nama_kasir}.toUpperCase()]]></textFieldExpression>
+            </textField>
+            
+            <textField>
+                <reportElement x="0" y="99" width="206" height="12" uuid="4d5e6f7a-8b9c-0d1e-2f3a-4b5c6d7e8f9a"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="Monospaced" size="8"/>
+                </textElement>
+                <textFieldExpression><![CDATA["WAKTU  : " + $P{tanggal}]]></textFieldExpression>
+            </textField>
+            
+            <line>
+                <reportElement x="0" y="115" width="206" height="1" uuid="3e4f5a6b-7c8d-9e0f-1a2b-3c4d5e6f7a8b"/>
+                <graphicElement>
+                    <pen lineWidth="1.0" lineStyle="Dashed"/>
+                </graphicElement>
+            </line>
+        </band>
+    </title>
+
+    <detail>
+        <band height="28" splitType="Stretch">
+            
+            <textField textAdjust="StretchHeight">
+                <reportElement x="0" y="2" width="206" height="12" uuid="2f3a4b5c-6d7e-8f9a-0b1c-2d3e4f5a6b7c"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="9" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{nama_menu}]]></textFieldExpression>
+            </textField>
+            
+            <textField>
+                <reportElement positionType="Float" x="10" y="14" width="100" height="12" uuid="1e2f3a4b-5c6d-7e8f-9a0b-1c2d3e4f5a6b"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="Monospaced" size="8" isItalic="false"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{jumlah} + " x " + new java.text.DecimalFormat("#,##0").format($F{harga_snapshot})]]></textFieldExpression>
+            </textField>
+            
+            <textField>
+                <reportElement positionType="Float" x="110" y="14" width="96" height="12" uuid="0f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="9" isBold="false"/>
+                </textElement>
+                <textFieldExpression><![CDATA[new java.text.DecimalFormat("#,##0").format($F{subtotal})]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+
+    <summary>
+        <band height="120" splitType="Stretch">
+            <line>
+                <reportElement x="0" y="4" width="206" height="1" uuid="fa6b7c8d-9e0f-1a2b-3c4d-5e6f7a8b9c0d"/>
+                <graphicElement>
+                    <pen lineWidth="1.0" lineStyle="Dashed"/>
+                </graphicElement>
+            </line>
+            
+            <staticText>
+                <reportElement x="0" y="10" width="80" height="15" uuid="eb5c6d7e-8f9a-0b1c-2d3e-4f5a6b7c8d9e"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="10" isBold="true"/>
+                </textElement>
+                <text><![CDATA[TOTAL TAGIHAN]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="80" y="10" width="126" height="15" uuid="da4b5c6d-7e8f-9a0b-1c2d-3e4f5a6b7c8d"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="11" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$P{total_harga}]]></textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="0" y="28" width="80" height="12" uuid="c9d8e7f6-a5b4-c3d2-e1f0-9a8b7c6d5e4f"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="8"/>
+                </textElement>
+                <text><![CDATA[Metode Bayar]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="80" y="28" width="126" height="12" uuid="b8c7d6e5-f4a3-b2c1-d0e9-8f7e6d5c4b3a"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="8"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$P{metode_bayar}.toUpperCase()]]></textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="0" y="40" width="80" height="12" uuid="a7b6c5d4-e3f2-b1a0-9e8d-7c6b5a4f3e2d"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="8"/>
+                </textElement>
+                <text><![CDATA[Tunai Diterima]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="80" y="40" width="126" height="12" uuid="9f8e7d6c-5b4a-3f2e-1d0c-9b8a7f6e5d4c"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="8"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$P{uang_bayar}]]></textFieldExpression>
+            </textField>
+
+            <staticText>
+                <reportElement x="0" y="52" width="80" height="12" uuid="8e7d6c5b-4a3f-2e1d-0c9b-8a7f6e5d4c3b"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="8" isBold="true"/>
+                </textElement>
+                <text><![CDATA[Kembalian]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="80" y="52" width="126" height="12" uuid="7d6c5b4a-3f2e-1d0c-9b8a-7f6e5d4c3b2a"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="9" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$P{kembalian}]]></textFieldExpression>
+            </textField>
+
+            <line>
+                <reportElement x="0" y="70" width="206" height="1" uuid="6c5b4a3f-2e1d-0c9b-8a7f-6e5d4c3b2a10"/>
+                <graphicElement>
+                    <pen lineWidth="1.0" lineStyle="Dashed"/>
+                </graphicElement>
+            </line>
+            
+            <staticText>
+                <reportElement x="0" y="76" width="206" height="12" uuid="5b4a3f2e-1d0c-9b8a-7f6e-5d4c3b2a10fe"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="SansSerif" size="8" isBold="true"/>
+                </textElement>
+                <text><![CDATA[TERIMA KASIH ATAS KUNJUNGAN ANDA]]></text>
+            </staticText>
+            
+            <staticText>
+                <reportElement x="0" y="88" width="206" height="18" uuid="4a3f2e1d-0c9b-8a7f-6e5d-4c3b2a10fedc"/>
+                <textElement textAlignment="Center" verticalAlignment="Top">
+                    <font fontName="SansSerif" size="7" isItalic="true"/>
+                </textElement>
+                <text><![CDATA[Makanan dan minuman yang sudah dibeli
+tidak dapat ditukar atau dikembalikan.]]></text>
+            </staticText>
+
+            <staticText>
+                <reportElement x="0" y="106" width="206" height="10" uuid="abcdef12-3456-7890-abcd-ef1234567890"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle">
+                    <font fontName="Monospaced" size="6" isItalic="false" isBold="true"/>
+                </textElement>
+                <text><![CDATA[Powered by NasgorKatsu POS System]]></text>
+            </staticText>
+        </band>
+    </summary>
+</jasperReport>

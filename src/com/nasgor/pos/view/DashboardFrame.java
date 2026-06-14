@@ -12,6 +12,7 @@ import java.awt.Cursor;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.RowFilter;
+import javax.swing.UIManager;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 
@@ -67,6 +68,135 @@ public class DashboardFrame extends javax.swing.JFrame {
         labelUserRole.setText("Role " + UserSession.getRole());
     }
 
+    public void setupDashboardAdminFrame()
+    {
+        java.text.DecimalFormat formatterMataUang = new java.text.DecimalFormat("Rp #,##0");
+        java.text.DecimalFormat formatterAngka = new java.text.DecimalFormat("#,##0");
+        java.text.SimpleDateFormat formatJam = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm");
+        java.text.SimpleDateFormat formatTglChart = new java.text.SimpleDateFormat("dd/MM");
+
+        // Membuka koneksi otomatis terisolasi untuk mencegah connection leak
+        try (java.sql.Connection conn = DatabaseConfig.getConnection()) {
+            
+            if (conn == null) {
+                System.err.println("[Dashboard Error] Koneksi ke database kosong atau gagal.");
+                return;
+            }
+
+            // ====================================================================
+            // 1. POPULASI DATA METRIK / KPI CARDS (Combined Query)
+            // ====================================================================
+            String sqlMetrics = "SELECT COALESCE(SUM(total_harga), 0) AS omset, COUNT(*) AS total_trx " +
+                                "FROM transaksi " +
+                                "WHERE tanggal >= CURDATE() AND tanggal < DATE_ADD(CURDATE(), INTERVAL 1 DAY)";
+            try (java.sql.PreparedStatement ps = conn.prepareStatement(sqlMetrics); 
+                 java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    labelTotalPendapatanHariIni.setText(formatterMataUang.format(rs.getDouble("omset")));
+                    labelTotalTransaksiSelesai.setText(formatterAngka.format(rs.getInt("total_trx")) + " Transaksi");
+                }
+            }
+
+            String sqlBahanKritis = "SELECT COUNT(*) FROM bahan WHERE stok <= 5";
+            try (java.sql.PreparedStatement ps = conn.prepareStatement(sqlBahanKritis); 
+                 java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    labelTotalBahanKritis.setText(formatterAngka.format(rs.getInt(1)) + " Bahan");
+                }
+            }
+
+            String sqlMenuReady = "SELECT COUNT(*) FROM menu WHERE status_tersedia = 'Tersedia'";
+            try (java.sql.PreparedStatement ps = conn.prepareStatement(sqlMenuReady); 
+                 java.sql.ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    labelTotalMenuSiapJual.setText(formatterAngka.format(rs.getInt(1)) + " Menu");
+                }
+            }
+
+            // ====================================================================
+            // 2. RENDERING PANEL GRAPHIC JFREECHART (Fix Chronological Flow)
+            // ====================================================================
+            // Subquery memastikan data terurut maju (kronologis) dari kiri ke kanan
+            org.jfree.data.category.DefaultCategoryDataset barDataset = new org.jfree.data.category.DefaultCategoryDataset();
+            String sqlBarChart = "SELECT tgl, total FROM (" +
+                                 "  SELECT DATE(tanggal) AS tgl, SUM(total_harga) AS total " +
+                                 "  FROM transaksi GROUP BY DATE(tanggal) ORDER BY tgl DESC LIMIT 7" +
+                                 ") AS sub ORDER BY tgl ASC";
+            try (java.sql.PreparedStatement ps = conn.prepareStatement(sqlBarChart); 
+                 java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    barDataset.addValue(rs.getDouble("total"), "Omset", formatTglChart.format(rs.getDate("tgl")));
+                }
+            }
+            org.jfree.chart.JFreeChart barChart = org.jfree.chart.ChartFactory.createBarChart(
+                "Tren Omset 7 Hari Terakhir", "Tanggal", "Total (Rp)", 
+                barDataset, org.jfree.chart.plot.PlotOrientation.VERTICAL, false, true, false
+            );
+            barChart.setBackgroundPaint(javax.swing.UIManager.getColor("Component.background"));
+            panelBarChartGrafikTrenPenjualan7Hari.removeAll();
+            panelBarChartGrafikTrenPenjualan7Hari.setLayout(new java.awt.BorderLayout());
+            panelBarChartGrafikTrenPenjualan7Hari.add(new org.jfree.chart.ChartPanel(barChart), java.awt.BorderLayout.CENTER);
+            panelBarChartGrafikTrenPenjualan7Hari.revalidate();
+
+            org.jfree.data.general.DefaultPieDataset pieDataset = new org.jfree.data.general.DefaultPieDataset();
+            String sqlPieChart = "SELECT metode_bayar, COUNT(*) AS jumlah FROM transaksi GROUP BY metode_bayar";
+            try (java.sql.PreparedStatement ps = conn.prepareStatement(sqlPieChart); 
+                 java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String metode = rs.getString("metode_bayar");
+                    pieDataset.setValue(metode != null ? metode.toUpperCase() : "TUNAI", rs.getInt("jumlah"));
+                }
+            }
+            org.jfree.chart.JFreeChart pieChart = org.jfree.chart.ChartFactory.createPieChart("Persentase Metode Pembayaran", pieDataset, true, true, false);
+            pieChart.setBackgroundPaint(javax.swing.UIManager.getColor("Component.background"));
+            PanelPieChartGrafikMetodePembayaran.removeAll();
+            PanelPieChartGrafikMetodePembayaran.setLayout(new java.awt.BorderLayout());
+            PanelPieChartGrafikMetodePembayaran.add(new org.jfree.chart.ChartPanel(pieChart), java.awt.BorderLayout.CENTER);
+            PanelPieChartGrafikMetodePembayaran.revalidate();
+
+            // ====================================================================
+            // 3. POPULASI DATA JTABLE AKTIVITAS & PERINGATAN (Sanitized)
+            // ====================================================================
+            javax.swing.table.DefaultTableModel modelTransaksi = (javax.swing.table.DefaultTableModel) tableAktivitasTransaksiTerakhir.getModel();
+            modelTransaksi.setRowCount(0);
+            String sqlTableTrx = "SELECT t.id_transaksi, u.nama_user, t.total_harga, t.metode_bayar, t.tanggal " +
+                                 "FROM transaksi t JOIN user u ON t.id_user = u.id_user " +
+                                 "ORDER BY t.tanggal DESC LIMIT 10";
+            try (java.sql.PreparedStatement ps = conn.prepareStatement(sqlTableTrx); 
+                 java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    modelTransaksi.addRow(new Object[]{
+                        rs.getString("id_transaksi"),
+                        rs.getString("nama_user"),
+                        formatterMataUang.format(rs.getDouble("total_harga")),
+                        rs.getString("metode_bayar"),
+                        formatJam.format(rs.getTimestamp("tanggal"))
+                    });
+                }
+            }
+
+            javax.swing.table.DefaultTableModel modelBahan = (javax.swing.table.DefaultTableModel) tablePeringatanStokBahan.getModel();
+            modelBahan.setRowCount(0);
+            String sqlTableBahan = "SELECT id_bahan, nama_bahan, stok, satuan FROM bahan WHERE stok <= 5 ORDER BY stok ASC";
+            try (java.sql.PreparedStatement ps = conn.prepareStatement(sqlTableBahan); 
+                 java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    modelBahan.addRow(new Object[]{
+                        rs.getString("id_bahan"),
+                        rs.getString("nama_bahan"),
+                        rs.getDouble("stok") + " " + rs.getString("satuan")
+                    });
+                }
+            }
+
+        } catch (java.sql.SQLException e) {
+            System.err.println("[Critical DB Error on Dashboard]: " + e.getMessage());
+            e.printStackTrace();
+        }
+
+        // Memaksa komponen form melakukan pengecatan ulang visual
+        this.repaint();
+    }
     public void setupAnalisisKeuanganFrame()
     {
         // ========================================================================
@@ -1128,212 +1258,237 @@ public class DashboardFrame extends javax.swing.JFrame {
     }
     
     /**
-     * Memuat data kategori menu ke dalam tabel.
-     * Menghitung jumlah menu per kategori menggunakan LEFT JOIN.
+     * Memuat data kategori menu ke dalam tabel secara real-time.
+     * Menghitung jumlah menu per kategori menggunakan LEFT JOIN dan memperbarui 
+     * label total kategori dalam satu iterasi tunggal.
      */
     public void setupMasterKategoriFrame() 
     { 
-        DefaultTableModel model = (DefaultTableModel) tableMasterKategori.getModel();
+        javax.swing.table.DefaultTableModel model = (javax.swing.table.DefaultTableModel) tableMasterKategori.getModel();
         if (model == null) 
         {
             return;
         }
 
-        // Set cursor loading untuk indikasi proses
-        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        // 1. Inisialisasi UI & State Loading (Mencegah interaksi spam klik selama I/O)
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
         model.setRowCount(0);
 
-        // 2. Query SQL (LEFT JOIN agar kategori tanpa menu tetap muncul)
+        // Variabel akumulator untuk menghitung total kategori master
+        int totalKategori = 0;
+
+        // 2. Query SQL Dinamis (Menggunakan LEFT JOIN agar kategori tanpa menu tidak tereliminasi dari baris tabel)
         String sql = "SELECT k.id_kategori, k.nama_kategori, COUNT(m.id_menu) AS jumlah_menu " +
                     "FROM kategori_menu k " +
                     "LEFT JOIN menu m ON k.id_kategori = m.id_kategori " +
                     "GROUP BY k.id_kategori, k.nama_kategori " +
                     "ORDER BY k.id_kategori ASC";
 
-        try (Connection conn = DatabaseConfig.getConnection();
-            PreparedStatement ps = conn.prepareStatement(sql);
-            ResultSet rs = ps.executeQuery())
+        try (java.sql.Connection conn = DatabaseConfig.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(sql);
+             java.sql.ResultSet rs = ps.executeQuery())
         {
+            java.text.DecimalFormat formatterAngka = new java.text.DecimalFormat("#,##0");
+
             while (rs.next())
             {
+                totalKategori++; // Hitung akumulasi total seluruh kategori yang aktif
+                
                 String id = rs.getString("id_kategori");
                 String nama = rs.getString("nama_kategori");
-                int jumlah = rs.getInt("jumlah_menu");
+                int jumlahMenu = rs.getInt("jumlah_menu");
 
-                // 3. Update Table Model
+                // 3. Masukkan data ke JTable dengan format teks kolom yang informatif
                 model.addRow(new Object[] 
                 { 
                     id, 
                     nama, 
-                    jumlah 
+                    jumlahMenu + " Item Menu" // Visualisasi jumlah porsi menu per kategori
                 });
             }
 
-            // 4. Sinkronisasi Label Ringkasan
-            labelTotalKategori.setText(String.valueOf(model.getRowCount()));
+            // 4. Sinkronisasi Label Ringkasan Total Kategori secara Akurat & Real-Time
+            labelTotalKategori.setText(formatterAngka.format(totalKategori) + " Kategori");
         }
-        catch (SQLException e)
+        catch (java.sql.SQLException e)
         {
-            System.err.println("[Database Error] Gagal memuat tabel kategori: " + e.getMessage());
-            JOptionPane.showMessageDialog(this, 
-                "Gagal mengambil data kategori dari database.\nDetail: " + e.getMessage(), 
-                "Error", 
-                JOptionPane.ERROR_MESSAGE);
+            System.err.println("[Database Error] Gagal memuat komponen master kategori: " + e.getMessage());
+            javax.swing.JOptionPane.showMessageDialog(this, 
+                "Gagal mengambil data kategori dari server database!\nDetail: " + e.getMessage(), 
+                "Database Error", 
+                javax.swing.JOptionPane.ERROR_MESSAGE);
         }
         finally
         {
-            // Pastikan cursor kembali ke default
-            this.setCursor(Cursor.getDefaultCursor());
+            // 5. Kembalikan kondisi status kursor ke bentuk default semula
+            this.setCursor(java.awt.Cursor.getDefaultCursor());
         }
-    }
 
+        // Segarkan penampilan grafis komponen Frame secara bersih
+        this.repaint();
+    }
     /**
-     * Memuat data menu ke tabel dan memperbarui label ringkasan secara real-time.
-     * Menghitung total menu, menu tersedia, dan menu tidak tersedia dalam satu iterasi.
+     * Memuat data menu ke tabel master dan memperbarui label ringkasan secara real-time.
+     * Menghitung total menu, tersedia, habis, dan tanpa resep dalam satu kali iterasi data.
      */
     public void setupMasterMenuFrame() 
     {
-        DefaultTableModel model = (DefaultTableModel) tableMasterMenu.getModel();
-
+        javax.swing.table.DefaultTableModel model = (javax.swing.table.DefaultTableModel) tableMasterMenu.getModel();
         if (model == null) 
         {
             return;
         }
 
-        // Inisialisasi cursor dan reset tabel
-        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        model.setRowCount(0);
+        // 1. Inisialisasi UI & State Loading (Mencegah interaksi spam klik selama proses I/O)
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+        model.setRowCount(0); // Reset baris data lama agar tidak terjadi duplikasi visual
 
-        // Variabel akumulator untuk label
+        // Inisialisasi variabel akumulator statistik (Single Iteration Counter)
         int totalMenu = 0;
-        int tersediaCount = 0;
-        int tidakTersediaCount = 0;
+        int menuTersedia = 0;
+        int menuHabis = 0;
+        int menuTidakTersediaResep = 0;
 
-        String sql = "SELECT m.id_menu, m.nama_menu, k.nama_kategori, m.harga, m.status_tersedia " +
-                    "FROM menu m " +
-                    "JOIN kategori_menu k ON m.id_kategori = k.id_kategori " +
-                    "ORDER BY m.id_menu ASC";
+        // 2. Query SQL Relasi Berantai Berbasis Indeks Aman (Menu -> Kategori -> Resep -> Bahan)
+        String sql = "SELECT m.id_menu, m.nama_menu, m.harga, k.nama_kategori, " +
+                     "  (SELECT COUNT(*) FROM resep r WHERE r.id_menu = m.id_menu) AS jml_resep, " +
+                     "  (SELECT COUNT(*) FROM resep r JOIN bahan b ON r.id_bahan = b.id_bahan " +
+                     "   WHERE r.id_menu = m.id_menu AND b.stok < r.takaran) AS bahan_kurang " +
+                     "FROM menu m " +
+                     "JOIN kategori_menu k ON m.id_kategori = k.id_kategori " +
+                     "ORDER BY m.id_menu ASC";
 
-        try (Connection conn = DatabaseConfig.getConnection();
-            PreparedStatement ps = conn.prepareStatement(sql);
-            ResultSet rs = ps.executeQuery())
+        try (java.sql.Connection conn = DatabaseConfig.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(sql);
+             java.sql.ResultSet rs = ps.executeQuery()) 
         {
-            while (rs.next())
-            {
-                String id = rs.getString("id_menu");
-                String nama = rs.getString("nama_menu");
-                String kategori = rs.getString("nama_kategori");
-                String harga = CurrencyHelper.formatRupiah(rs.getDouble("harga"));
-                String status = rs.getString("status_tersedia");
+            java.text.DecimalFormat formatterAngka = new java.text.DecimalFormat("#,##0");
 
-                // Logika perhitungan statistik untuk label
-                totalMenu++;
+            while (rs.next()) {
+                totalMenu++; // Hitung akumulasi total seluruh produk menu di database
                 
-                if (status.equalsIgnoreCase("Tersedia"))
-                {
-                    tersediaCount++;
-                }
-                else
-                {
-                    tidakTersediaCount++;
+                int jmlResep = rs.getInt("jml_resep");
+                int bahanKurang = rs.getInt("bahan_kurang");
+                
+                // 3. Alur Klasifikasi 3 Status Operasional Utama Restoran
+                String statusMenu = "Tidak Tersedia";
+                if (jmlResep == 0) {
+                    menuTidakTersediaResep++; // Menu belum diisi resepnya oleh Admin
+                } else if (bahanKurang > 0) {
+                    statusMenu = "Habis";     
+                    menuHabis++;              // Resep ada tapi bahan baku di gudang menipis
+                } else {
+                    statusMenu = "Tersedia";  
+                    menuTersedia++;           // Resep lengkap dan bahan baku mencukupi porsi ideal
                 }
 
-                model.addRow(new Object[] 
-                { 
-                    id, 
-                    nama, 
-                    kategori, 
-                    harga, 
-                    status 
+                // 4. Injeksi Baris Data Secara Presisi ke JTable Master Menu
+                model.addRow(new Object[] {
+                    rs.getString("id_menu"),
+                    rs.getString("nama_menu"),
+                    rs.getString("nama_kategori"), 
+                    CurrencyHelper.formatRupiah(rs.getDouble("harga")), // Penyeragaman format mata uang rupiah
+                    statusMenu
                 });
             }
 
-            // Update Label UI
-            labelTotalMenu.setText(String.valueOf(totalMenu));
-            labelMenuTersedia.setText(String.valueOf(tersediaCount));
-            labelMenuTidakTersedia.setText(String.valueOf(tidakTersediaCount));
+            // 5. Perbarui Teks Visual Seluruh Komponen Label Indikator Ringkasan (KPI Card)
+            labelTotalMenu.setText(formatterAngka.format(totalMenu) + " Item");
+            labelMenuTersedia.setText(formatterAngka.format(menuTersedia) + " Menu");
+            labelMenuHabis.setText(formatterAngka.format(menuHabis) + " Menu");
+            
+            // Integrasi penuh labelMenuTanpaResep sesuai permintaan Anda
+            labelMenuTanpaResep.setText(formatterAngka.format(menuTidakTersediaResep) + " Menu");
+
+        } catch (java.sql.SQLException e) {
+            System.err.println("[Critical Error] Master Menu gagal memuat data ke Frame: " + e.getMessage());
+            e.printStackTrace();
+            
+            // Memberikan notifikasi visual darurat jika server basis data down/mati
+            javax.swing.JOptionPane.showMessageDialog(this, 
+                "Gagal memuat katalog master menu dari server!\nDetail Kesalahan: " + e.getMessage(), 
+                "Database Error", 
+                javax.swing.JOptionPane.ERROR_MESSAGE);
+        } finally {
+            // 6. Pastikan kondisi status kursor selalu dikembalikan ke bentuk default
+            this.setCursor(java.awt.Cursor.getDefaultCursor());
         }
-        catch (SQLException e)
-        {
-            System.err.println("[Database Error] Gagal sinkronisasi statistik menu: " + e.getMessage());
-            JOptionPane.showMessageDialog(this, "Gagal memuat data menu: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-        finally
-        {
-            this.setCursor(Cursor.getDefaultCursor());
-        }
+
+        // Segarkan penampilan grafis komponen Frame secara bersih
+        this.repaint();
     }
 
+/**
+     * Memuat data seluruh komposisi resep ke dalam JTable secara real-time.
+     * Menggabungkan data dari 3 tabel dan menghitung dua metrik sekaligus:
+     * Total Menu Berresep (unik) dan Total Komposisi Bahan (baris data).
+     */
     public void setupMasterResepFrame() 
     {
-        /**
-         * Melakukan sinkronisasi data pada Panel Master Resep.
-         * Mengupdate statistik label dan memuat data resep ke dalam tabel.
-         */
-        DefaultTableModel model = (DefaultTableModel) tableMasterResep.getModel();
-        
-        // Proteksi UI dan Reset State
-        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        javax.swing.table.DefaultTableModel model = (javax.swing.table.DefaultTableModel) tableMasterResep.getModel();
+        if (model == null) return;
+
+        // 1. Proteksi UI & Reset Tabel
+        this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
         model.setRowCount(0);
 
-        // Query Statistik untuk Label
-        String sqlStats = "SELECT " +
-                        "(SELECT COUNT(*) FROM resep) AS total_resep, " +
-                        "(SELECT COUNT(*) FROM menu) AS total_menu, " +
-                        "(SELECT COUNT(DISTINCT id_bahan) FROM resep) AS bahan_aktif";
+        int totalKomposisi = 0;
+        // HashSet digunakan untuk mengeliminasi duplikasi nama menu secara otomatis
+        java.util.HashSet<String> setMenuUnik = new java.util.HashSet<>();
 
-        // Query Data untuk Table Master
-        String sqlTable = "SELECT r.id_resep, m.nama_menu, b.nama_bahan, r.takaran, r.satuan_takaran " +
-                        "FROM resep r " +
-                        "JOIN menu m ON r.id_menu = m.id_menu " +
-                        "JOIN bahan b ON r.id_bahan = b.id_bahan " +
-                        "ORDER BY m.nama_menu ASC, b.nama_bahan ASC";
+        // 2. Query Relational Inner Join (Resep -> Menu -> Bahan)
+        String sql = "SELECT r.id_resep, m.nama_menu, b.nama_bahan, r.takaran, b.satuan " +
+                     "FROM resep r " +
+                     "JOIN menu m ON r.id_menu = m.id_menu " +
+                     "JOIN bahan b ON r.id_bahan = b.id_bahan " +
+                     "ORDER BY m.nama_menu ASC, b.nama_bahan ASC";
 
-        try (Connection conn = DatabaseConfig.getConnection())
+        try (java.sql.Connection conn = DatabaseConfig.getConnection();
+             java.sql.PreparedStatement ps = conn.prepareStatement(sql);
+             java.sql.ResultSet rs = ps.executeQuery()) 
         {
-            // 1. Eksekusi Update Label Statistik
-            try (PreparedStatement psStats = conn.prepareStatement(sqlStats);
-                ResultSet rsStats = psStats.executeQuery())
-            {
-                if (rsStats.next())
-                {
-                    labelTotalResep.setText(String.valueOf(rsStats.getInt("total_resep")));
-                    labelMenuTerdaftar.setText(String.valueOf(rsStats.getInt("total_menu")));
-                    labelBahanAktif.setText(String.valueOf(rsStats.getInt("bahan_aktif")));
-                }
+            java.text.DecimalFormat formatterAngka = new java.text.DecimalFormat("#,##0.##");
+
+            // 3. Iterasi Data & Pemrosesan Logika
+            while (rs.next()) {
+                totalKomposisi++;
+
+                String idResep = rs.getString("id_resep");
+                String namaMenu = rs.getString("nama_menu");
+                String namaBahan = rs.getString("nama_bahan");
+                double takaranNominal = rs.getDouble("takaran");
+                String satuanBahan = rs.getString("satuan");
+
+                // Rekam nama menu untuk menghitung jumlah total menu unik yang punya resep
+                setMenuUnik.add(namaMenu);
+
+                // Injeksi data ke JTable (Termasuk nomor urut di kolom pertama)
+                model.addRow(new Object[] {
+                    idResep,
+                    namaMenu,
+                    namaBahan,
+                    formatterAngka.format(takaranNominal),
+                    satuanBahan
+                });
             }
 
-            // 2. Eksekusi Pengisian TableMasterResep
-            try (PreparedStatement psTable = conn.prepareStatement(sqlTable);
-                ResultSet rsTable = psTable.executeQuery())
-            {
-                while (rsTable.next())
-                {
-                    model.addRow(new Object[]
-                    {
-                        rsTable.getString("id_resep"),
-                        rsTable.getString("nama_menu"),
-                        rsTable.getString("nama_bahan"),
-                        rsTable.getDouble("takaran"),
-                        rsTable.getString("satuan_takaran")
-                    });
-                }
-            }
+            // 4. Sinkronisasi Dua Label Indikator Dashboard Secara Akurat
+            labelTotalResep.setText(formatterAngka.format(setMenuUnik.size()) + " Menu Berresep");
+            labelTotalKomposisi.setText(formatterAngka.format(totalKomposisi) + " Komposisi Bahan");
+
+        } catch (java.sql.SQLException e) {
+            System.err.println("[Master Resep Error]: " + e.getMessage());
+            e.printStackTrace();
+            javax.swing.JOptionPane.showMessageDialog(this, 
+                "Gagal mengambil data master resep dari server!\nDetail: " + e.getMessage(), 
+                "Database Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+        } finally {
+            // 5. Kembalikan State Kursor ke Default
+            this.setCursor(java.awt.Cursor.getDefaultCursor());
         }
-        catch (SQLException e)
-        {
-            System.err.println("[Database Error] Gagal setup Master Resep: " + e.getMessage());
-            JOptionPane.showMessageDialog(this, 
-                "Gagal memuat data resep!\nDetail: " + e.getMessage(), 
-                "Error", 
-                JOptionPane.ERROR_MESSAGE);
-        }
-        finally
-        {
-            this.setCursor(Cursor.getDefaultCursor());
-        }
+
+        this.repaint();
     }
-
     public void setupMasterSupplierFrame() 
     {
         DefaultTableModel model = (DefaultTableModel) tableMasterSupplier.getModel();
@@ -1471,65 +1626,90 @@ public class DashboardFrame extends javax.swing.JFrame {
     
     public void setupTransaksiPenjualanFrame() 
     {
-        // 1. Pendelegasian Komponen: Pemuatan comboKategoriMenu (Filter Kategori)
-        {
-            comboKategoriMenu.removeAllItems();
-            comboKategoriMenu.addItem("-- Semua Kategori --");
+        DefaultTableModel modelPilih = (DefaultTableModel) tablePilihMenu.getModel();
+        DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
+        
+        // 1. Reset State JTable
+        modelPilih.setRowCount(0);
+        modelOrder.setRowCount(0);
 
-            // PERBAIKAN: Gunakan List<KategoriModel> sesuai dengan struktur return di KategoriController
-            KategoriController kategoriCtrl = new KategoriController();
-            java.util.List<KategoriModel> daftarKategori = kategoriCtrl.ambilSemuaKategori();
-
-            // Lakukan perulangan untuk mengekstrak objek Model menjadi teks String
-            for (KategoriModel kategori : daftarKategori)
-            {
-                // Mengambil nilai atribut nama melalui method getter
-                comboKategoriMenu.addItem(kategori.getNamaKategori());
-            }
+        // ====================================================================
+        // PROTEKSI EVENT: Ambil dan copot Item Listener agar tidak memicu double-run
+        // ====================================================================
+        java.awt.event.ItemListener[] itemListeners = comboKategoriMenu.getItemListeners();
+        for (java.awt.event.ItemListener l : itemListeners) {
+            comboKategoriMenu.removeItemListener(l);
         }
 
-        // 2. Pendelegasian Komponen: Pemuatan tablePilihMenu (Katalog Menu & Status Real-time)
-        {
-            DefaultTableModel modelPilih = (DefaultTableModel) tablePilihMenu.getModel();
-            modelPilih.setRowCount(0);
+        // 2. Manipulasi ComboBox secara terisolasi tanpa interupsi event bising
+        comboKategoriMenu.removeAllItems();
+        comboKategoriMenu.addItem("-- Semua Kategori --");
 
-            // PERBAIKAN: Gunakan MenuController dan MenuModel aktual yang telah didefinisikan
-            MenuController menuCtrl = new MenuController();
-            java.util.List<MenuModel> katalogMenu = menuCtrl.ambilSemuaMenu();
+        try (java.sql.Connection conn = DatabaseConfig.getConnection()) {
+            if (conn == null) return;
 
-            // Memeriksa penanganan interaksi jika koneksi gagal atau tabel kosong
-            if (katalogMenu.isEmpty())
-            {
-                JOptionPane.showMessageDialog(this, 
-                    "Gagal memuat katalog menu atau data kosong. Periksa koneksi basis data server!", 
-                    "Peringatan Sistem", 
-                    JOptionPane.WARNING_MESSAGE);
-            }
-            else
-            {
-                for (MenuModel menu : katalogMenu)
-                {
-                    // Melakukan konversi format mata uang rupiah di sisi tampilan
-                    String hargaFormat = CurrencyHelper.formatRupiah(menu.getHarga());
-
-                    // PERBAIKAN: Sesuaikan penataan array Object dengan getter milik MenuModel
-                    modelPilih.addRow(new Object[] 
-                    {
-                        menu.getIdMenu(),
-                        menu.getIdKategori(), // Menggunakan ID Kategori karena MenuModel membawa idKategori
-                        menu.getNamaMenu(),
-                        hargaFormat,
-                        menu.getStatusTersedia() // Menggunakan getStatusTersedia() sesuai properti objek
-                    });
+            // 3. Memuat Daftar Kategori ke ComboBox
+            String sqlKategori = "SELECT nama_kategori FROM kategori_menu ORDER BY nama_kategori ASC";
+            try (java.sql.PreparedStatement psK = conn.prepareStatement(sqlKategori);
+                 java.sql.ResultSet rsK = psK.executeQuery()) {
+                while (rsK.next()) {
+                    comboKategoriMenu.addItem(rsK.getString("nama_kategori"));
                 }
             }
-        }
 
-        // 3. Logika Antarmuka: Reset tableProsesOrderan (Keranjang Belanja)
-        {
-            DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
-            modelOrder.setRowCount(0);
+            // ====================================================================
+            // KEMBALIKAN EVENT: Pasang kembali Item Listener setelah ComboBox steril
+            // ====================================================================
+            for (java.awt.event.ItemListener l : itemListeners) {
+                comboKategoriMenu.addItemListener(l);
+            }
+
+            // 4. Query Katalog Berantai Akurasi 3 Status (Menu -> Resep -> Bahan)
+            String sqlMenu = "SELECT m.id_menu, m.nama_menu, m.harga, k.nama_kategori, " +
+                             "  (SELECT COUNT(*) FROM resep r WHERE r.id_menu = m.id_menu) AS jml_resep, " +
+                             "  (SELECT COUNT(*) FROM resep r JOIN bahan b ON r.id_bahan = b.id_bahan " +
+                             "   WHERE r.id_menu = m.id_menu AND b.stok < r.takaran) AS bahan_kurang " +
+                             "FROM menu m " +
+                             "JOIN kategori_menu k ON m.id_kategori = k.id_kategori " +
+                             "ORDER BY m.id_menu ASC";
+
+            try (java.sql.PreparedStatement psM = conn.prepareStatement(sqlMenu);
+                 java.sql.ResultSet rsM = psM.executeQuery()) {
+                
+                boolean dataKosong = true;
+
+                while (rsM.next()) {
+                    dataKosong = false;
+                    int jmlResep = rsM.getInt("jml_resep");
+                    int bahanKurang = rsM.getInt("bahan_kurang");
+                    
+                    // Klasifikasi status operasional berdasarkan ketersediaan formula resep dan bahan
+                    String statusTersedia = "Tidak Tersedia";
+                    if (jmlResep > 0) {
+                        statusTersedia = (bahanKurang == 0) ? "Tersedia" : "Habis";
+                    }
+
+                    modelPilih.addRow(new Object[] {
+                        rsM.getString("id_menu"),
+                        rsM.getString("nama_kategori"), 
+                        rsM.getString("nama_menu"),
+                        CurrencyHelper.formatRupiah(rsM.getDouble("harga")), // Menggunakan CurrencyHelper proyek Anda
+                        statusTersedia
+                    });
+                }
+
+                if (dataKosong) {
+                    JOptionPane.showMessageDialog(this, 
+                        "Katalog menu kosong. Periksa data master menu Anda!", 
+                        "Peringatan Sistem", JOptionPane.WARNING_MESSAGE);
+                }
+            }
+        } catch (java.sql.SQLException e) {
+            System.err.println("[Critical Error] Gagal memuat frame transaksi penjualan: " + e.getMessage());
+            e.printStackTrace();
         }
+        
+        this.repaint();
     }
 
     /** 
@@ -1668,6 +1848,35 @@ public class DashboardFrame extends javax.swing.JFrame {
         labelUserRole = new javax.swing.JLabel();
         jLabel98 = new javax.swing.JLabel();
         jTabbedPane1 = new javax.swing.JTabbedPane();
+        NavigasiDashboardAdmin = new javax.swing.JPanel();
+        jPanel33 = new javax.swing.JPanel();
+        jLabel99 = new javax.swing.JLabel();
+        labelTotalPendapatanHariIni = new javax.swing.JLabel();
+        jPanel68 = new javax.swing.JPanel();
+        jLabel100 = new javax.swing.JLabel();
+        labelTotalTransaksiSelesai = new javax.swing.JLabel();
+        jPanel70 = new javax.swing.JPanel();
+        jLabel101 = new javax.swing.JLabel();
+        labelTotalBahanKritis = new javax.swing.JLabel();
+        jPanel71 = new javax.swing.JPanel();
+        jLabel102 = new javax.swing.JLabel();
+        labelTotalMenuSiapJual = new javax.swing.JLabel();
+        jPanel78 = new javax.swing.JPanel();
+        jPanel73 = new javax.swing.JPanel();
+        jLabel6 = new javax.swing.JLabel();
+        panelBarChartGrafikTrenPenjualan7Hari = new javax.swing.JPanel();
+        jPanel72 = new javax.swing.JPanel();
+        jLabel5 = new javax.swing.JLabel();
+        PanelPieChartGrafikMetodePembayaran = new javax.swing.JPanel();
+        jLabel82 = new javax.swing.JLabel();
+        jPanel81 = new javax.swing.JPanel();
+        jLabel107 = new javax.swing.JLabel();
+        jScrollPane18 = new javax.swing.JScrollPane();
+        tableAktivitasTransaksiTerakhir = new javax.swing.JTable();
+        jPanel82 = new javax.swing.JPanel();
+        jLabel108 = new javax.swing.JLabel();
+        jScrollPane20 = new javax.swing.JScrollPane();
+        tablePeringatanStokBahan = new javax.swing.JTable();
         NavigasiMaster = new javax.swing.JPanel();
         tabbedMaster = new javax.swing.JTabbedPane();
         BahanPanel = new javax.swing.JPanel();
@@ -1722,12 +1931,15 @@ public class DashboardFrame extends javax.swing.JFrame {
         labelMenuTersedia = new javax.swing.JLabel();
         jPanel27 = new javax.swing.JPanel();
         jLabel49 = new javax.swing.JLabel();
-        labelMenuTidakTersedia = new javax.swing.JLabel();
+        labelMenuHabis = new javax.swing.JLabel();
         jPanel28 = new javax.swing.JPanel();
         jScrollPane6 = new javax.swing.JScrollPane();
         tableMasterMenu = new javax.swing.JTable();
         buttonClearCariMenu = new javax.swing.JButton();
         inputCariMenu = new javax.swing.JTextField();
+        jPanel2 = new javax.swing.JPanel();
+        jLabel103 = new javax.swing.JLabel();
+        labelMenuTanpaResep = new javax.swing.JLabel();
         ResepPanel = new javax.swing.JPanel();
         jPanel18 = new javax.swing.JPanel();
         jLabel39 = new javax.swing.JLabel();
@@ -1745,10 +1957,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         labelTotalResep = new javax.swing.JLabel();
         jPanel21 = new javax.swing.JPanel();
         jLabel42 = new javax.swing.JLabel();
-        labelMenuTerdaftar = new javax.swing.JLabel();
-        jPanel22 = new javax.swing.JPanel();
-        jLabel43 = new javax.swing.JLabel();
-        labelBahanAktif = new javax.swing.JLabel();
+        labelTotalKomposisi = new javax.swing.JLabel();
         SupplierPanel = new javax.swing.JPanel();
         jPanel8 = new javax.swing.JPanel();
         jLabel25 = new javax.swing.JLabel();
@@ -2090,6 +2299,337 @@ public class DashboardFrame extends javax.swing.JFrame {
             }
         });
 
+        NavigasiDashboardAdmin.setLayout(new java.awt.GridBagLayout());
+
+        jPanel33.setBackground(new java.awt.Color(255, 0, 51));
+        jPanel33.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
+        jPanel33.setLayout(new java.awt.GridBagLayout());
+
+        jLabel99.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel99.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        jLabel99.setText("TOTAL PENDAPATAN (HARI INI)");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel33.add(jLabel99, gridBagConstraints);
+
+        labelTotalPendapatanHariIni.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        labelTotalPendapatanHariIni.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelTotalPendapatanHariIni.setText("999/999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel33.add(labelTotalPendapatanHariIni, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        NavigasiDashboardAdmin.add(jPanel33, gridBagConstraints);
+
+        jPanel68.setBackground(new java.awt.Color(255, 0, 51));
+        jPanel68.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
+        jPanel68.setLayout(new java.awt.GridBagLayout());
+
+        jLabel100.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel100.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        jLabel100.setText("TRANSAKSI SELESAI");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel68.add(jLabel100, gridBagConstraints);
+
+        labelTotalTransaksiSelesai.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        labelTotalTransaksiSelesai.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelTotalTransaksiSelesai.setText("999/999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel68.add(labelTotalTransaksiSelesai, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        NavigasiDashboardAdmin.add(jPanel68, gridBagConstraints);
+
+        jPanel70.setBackground(new java.awt.Color(255, 0, 51));
+        jPanel70.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
+        jPanel70.setLayout(new java.awt.GridBagLayout());
+
+        jLabel101.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel101.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        jLabel101.setText("BAHAN KRITIS (< 5 Kg/Pcs)");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel70.add(jLabel101, gridBagConstraints);
+
+        labelTotalBahanKritis.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        labelTotalBahanKritis.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelTotalBahanKritis.setText("999/999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel70.add(labelTotalBahanKritis, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        NavigasiDashboardAdmin.add(jPanel70, gridBagConstraints);
+
+        jPanel71.setBackground(new java.awt.Color(255, 0, 51));
+        jPanel71.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
+        jPanel71.setLayout(new java.awt.GridBagLayout());
+
+        jLabel102.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel102.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        jLabel102.setText("MENU SIAP JUAL/TERSEDIA");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel71.add(jLabel102, gridBagConstraints);
+
+        labelTotalMenuSiapJual.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        labelTotalMenuSiapJual.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelTotalMenuSiapJual.setText("999/999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel71.add(labelTotalMenuSiapJual, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 0;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        NavigasiDashboardAdmin.add(jPanel71, gridBagConstraints);
+
+        jPanel78.setBackground(new java.awt.Color(255, 255, 0));
+        jPanel78.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
+        jPanel78.setLayout(new java.awt.GridBagLayout());
+
+        jPanel73.setBackground(new java.awt.Color(255, 255, 51));
+        jPanel73.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
+        jPanel73.setLayout(new java.awt.GridBagLayout());
+
+        jLabel6.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel6.setText("GRAFIK TREN PENJUALAN (7 HARI TERAKHIR)");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel73.add(jLabel6, gridBagConstraints);
+
+        panelBarChartGrafikTrenPenjualan7Hari.setBackground(new java.awt.Color(0, 204, 0));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel73.add(panelBarChartGrafikTrenPenjualan7Hari, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel78.add(jPanel73, gridBagConstraints);
+
+        jPanel72.setBackground(new java.awt.Color(255, 255, 51));
+        jPanel72.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
+        jPanel72.setLayout(new java.awt.GridBagLayout());
+
+        jLabel5.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel5.setText("GRAFIK METODE PEMBAYARAN");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel72.add(jLabel5, gridBagConstraints);
+
+        PanelPieChartGrafikMetodePembayaran.setBackground(new java.awt.Color(0, 204, 0));
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel72.add(PanelPieChartGrafikMetodePembayaran, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel78.add(jPanel72, gridBagConstraints);
+
+        jLabel82.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel82.setText("Charts Analitik");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = java.awt.GridBagConstraints.REMAINDER;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel78.add(jLabel82, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.gridwidth = 4;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        NavigasiDashboardAdmin.add(jPanel78, gridBagConstraints);
+
+        jPanel81.setBackground(new java.awt.Color(51, 204, 0));
+        jPanel81.setLayout(new java.awt.GridBagLayout());
+
+        jLabel107.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel107.setText("Aktivitas Transaksi Terakhir ");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel81.add(jLabel107, gridBagConstraints);
+
+        tableAktivitasTransaksiTerakhir.setModel(new javax.swing.table.DefaultTableModel(
+            new Object [][] {
+                {null, null, null, null, null},
+                {null, null, null, null, null},
+                {null, null, null, null, null},
+                {null, null, null, null, null}
+            },
+            new String [] {
+                "ID Transaksi", "Nama Kasir", "Total Harga", "Metode Pembayaran", "Waktu Transaksi"
+            }
+        ) {
+            boolean[] canEdit = new boolean [] {
+                false, false, false, false, false
+            };
+
+            public boolean isCellEditable(int rowIndex, int columnIndex) {
+                return canEdit [columnIndex];
+            }
+        });
+        tableAktivitasTransaksiTerakhir.getTableHeader().setReorderingAllowed(false);
+        jScrollPane18.setViewportView(tableAktivitasTransaksiTerakhir);
+        if (tableAktivitasTransaksiTerakhir.getColumnModel().getColumnCount() > 0) {
+            tableAktivitasTransaksiTerakhir.getColumnModel().getColumn(0).setResizable(false);
+            tableAktivitasTransaksiTerakhir.getColumnModel().getColumn(1).setResizable(false);
+            tableAktivitasTransaksiTerakhir.getColumnModel().getColumn(2).setResizable(false);
+            tableAktivitasTransaksiTerakhir.getColumnModel().getColumn(3).setResizable(false);
+            tableAktivitasTransaksiTerakhir.getColumnModel().getColumn(4).setResizable(false);
+        }
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel81.add(jScrollPane18, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        NavigasiDashboardAdmin.add(jPanel81, gridBagConstraints);
+
+        jPanel82.setBackground(new java.awt.Color(51, 204, 0));
+        jPanel82.setLayout(new java.awt.GridBagLayout());
+
+        jLabel108.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        jLabel108.setText("Peringatan Stok Bahan");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel82.add(jLabel108, gridBagConstraints);
+
+        tablePeringatanStokBahan.setModel(new javax.swing.table.DefaultTableModel(
+            new Object [][] {
+                {null, null, null},
+                {null, null, null},
+                {null, null, null},
+                {null, null, null}
+            },
+            new String [] {
+                "ID Bahan", "Nama Bahan", "Stok Tersisa"
+            }
+        ) {
+            boolean[] canEdit = new boolean [] {
+                false, false, false
+            };
+
+            public boolean isCellEditable(int rowIndex, int columnIndex) {
+                return canEdit [columnIndex];
+            }
+        });
+        tablePeringatanStokBahan.getTableHeader().setReorderingAllowed(false);
+        jScrollPane20.setViewportView(tablePeringatanStokBahan);
+        if (tablePeringatanStokBahan.getColumnModel().getColumnCount() > 0) {
+            tablePeringatanStokBahan.getColumnModel().getColumn(0).setResizable(false);
+            tablePeringatanStokBahan.getColumnModel().getColumn(1).setResizable(false);
+            tablePeringatanStokBahan.getColumnModel().getColumn(2).setResizable(false);
+        }
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel82.add(jScrollPane20, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.gridwidth = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        NavigasiDashboardAdmin.add(jPanel82, gridBagConstraints);
+
+        jTabbedPane1.addTab("Dashboard Admin", NavigasiDashboardAdmin);
+
         NavigasiMaster.setLayout(new java.awt.GridBagLayout());
 
         tabbedMaster.setMaximumSize(new java.awt.Dimension(138, 32));
@@ -2194,7 +2734,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel35.setLayout(new java.awt.GridBagLayout());
 
         jLabel60.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
-        jLabel60.setText("TOTAL ITEM BAHAN");
+        jLabel60.setText("TOTAL BAHAN");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
@@ -2719,23 +3259,23 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel27.setLayout(new java.awt.GridBagLayout());
 
         jLabel49.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
-        jLabel49.setText("MENU TIDAK TERSEDIA");
+        jLabel49.setText("MENU HABIS");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel27.add(jLabel49, gridBagConstraints);
 
-        labelMenuTidakTersedia.setFont(new java.awt.Font("Times New Roman", 1, 18)); // NOI18N
-        labelMenuTidakTersedia.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        labelMenuTidakTersedia.setText("999");
-        labelMenuTidakTersedia.setToolTipText("");
+        labelMenuHabis.setFont(new java.awt.Font("Times New Roman", 1, 18)); // NOI18N
+        labelMenuHabis.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelMenuHabis.setText("999");
+        labelMenuHabis.setToolTipText("");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel27.add(labelMenuTidakTersedia, gridBagConstraints);
+        jPanel27.add(labelMenuHabis, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
@@ -2832,6 +3372,34 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         MenuPanel.add(jPanel28, gridBagConstraints);
+
+        jPanel2.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
+        jPanel2.setLayout(new java.awt.GridBagLayout());
+
+        jLabel103.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
+        jLabel103.setText("MENU TANPA RESEP");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel2.add(jLabel103, gridBagConstraints);
+
+        labelMenuTanpaResep.setFont(new java.awt.Font("Times New Roman", 1, 18)); // NOI18N
+        labelMenuTanpaResep.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelMenuTanpaResep.setText("999");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 2;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        jPanel2.add(labelMenuTanpaResep, gridBagConstraints);
+
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridy = 1;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        MenuPanel.add(jPanel2, gridBagConstraints);
 
         tabbedMaster.addTab("Menu", MenuPanel);
 
@@ -3031,22 +3599,22 @@ public class DashboardFrame extends javax.swing.JFrame {
         jPanel21.setLayout(new java.awt.GridBagLayout());
 
         jLabel42.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
-        jLabel42.setText("MENU TERDAFTAR");
+        jLabel42.setText("TOTAL KOMPOSISI");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel21.add(jLabel42, gridBagConstraints);
 
-        labelMenuTerdaftar.setFont(new java.awt.Font("Times New Roman", 1, 18)); // NOI18N
-        labelMenuTerdaftar.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        labelMenuTerdaftar.setText("999");
+        labelTotalKomposisi.setFont(new java.awt.Font("Times New Roman", 1, 18)); // NOI18N
+        labelTotalKomposisi.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        labelTotalKomposisi.setText("999");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
         gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel21.add(labelMenuTerdaftar, gridBagConstraints);
+        jPanel21.add(labelTotalKomposisi, gridBagConstraints);
 
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 1;
@@ -3054,34 +3622,6 @@ public class DashboardFrame extends javax.swing.JFrame {
         gridBagConstraints.weightx = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         ResepPanel.add(jPanel21, gridBagConstraints);
-
-        jPanel22.setBorder(new javax.swing.border.LineBorder(new java.awt.Color(0, 0, 0), 1, true));
-        jPanel22.setLayout(new java.awt.GridBagLayout());
-
-        jLabel43.setFont(new java.awt.Font("Times New Roman", 1, 12)); // NOI18N
-        jLabel43.setText("BAHAN AKTIF");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel22.add(jLabel43, gridBagConstraints);
-
-        labelBahanAktif.setFont(new java.awt.Font("Times New Roman", 1, 18)); // NOI18N
-        labelBahanAktif.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        labelBahanAktif.setText("999");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        jPanel22.add(labelBahanAktif, gridBagConstraints);
-
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 1;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        ResepPanel.add(jPanel22, gridBagConstraints);
 
         tabbedMaster.addTab("Resep", ResepPanel);
 
@@ -6166,52 +6706,55 @@ public class DashboardFrame extends javax.swing.JFrame {
     {
         // 1. Validasi Seleksi Baris pada Katalog Menu
         int selectedRow = tablePilihMenu.getSelectedRow();
-        
         if (selectedRow == -1) 
         {
             JOptionPane.showMessageDialog(this, 
                 "Pilih menu yang ingin ditambahkan ke order.", 
-                "Peringatan", 
-                JOptionPane.WARNING_MESSAGE);
+                "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        // 2. Ekstraksi Data dari View Katalog
-        String idMenu = tablePilihMenu.getValueAt(selectedRow, 0).toString();
-        String namaMenu = tablePilihMenu.getValueAt(selectedRow, 2).toString();
-        String hargaMenuStr = tablePilihMenu.getValueAt(selectedRow, 3).toString();
-        String statusMenu = tablePilihMenu.getValueAt(selectedRow, 4).toString();
+        // Antisipasi bug koordinat baris jika tabel JTable di-sortir/di-filter oleh user
+        int modelRow = tablePilihMenu.convertRowIndexToModel(selectedRow);
 
-        // 3. Validasi Ketersediaan Stok (Business Logic)
+        // 2. Ekstraksi Data Aman Melalui Model JTable
+        String idMenu       = tablePilihMenu.getModel().getValueAt(modelRow, 0).toString();
+        String namaMenu     = tablePilihMenu.getModel().getValueAt(modelRow, 2).toString();
+        String hargaMenuStr = tablePilihMenu.getModel().getValueAt(modelRow, 3).toString();
+        String statusMenu   = tablePilihMenu.getModel().getValueAt(modelRow, 4).toString();
+
+        // 3. Validasi 3 Status Ketersediaan Operasional Restoran (Business Logic)
+        if (statusMenu.equalsIgnoreCase("Tidak Tersedia"))
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Menu [" + namaMenu + "] gagal dipilih karena belum memiliki formula racikan resep dari Admin.", 
+                "Akses Ditolak", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        
         if (statusMenu.equalsIgnoreCase("Habis"))
         {
             JOptionPane.showMessageDialog(this, 
-                "Menu " + namaMenu + " tidak tersedia karena stok bahan habis.", 
-                "Peringatan", 
-                JOptionPane.WARNING_MESSAGE);
+                "Menu [" + namaMenu + "] tidak dapat dipesan. Sisa stok bahan baku di gudang tidak mencukupi porsi ideal.", 
+                "Stok Kosong", JOptionPane.WARNING_MESSAGE);
             return;
         }
 
-        // 4. Implementasi Delegasi OOP (Kasir -> Pesanan)
-        // Menggunakan Kasir sebagai Controller untuk mendapatkan session Pesanan
+        // 4. Implementasi Delegasi OOP & Append Item ke Keranjang Belanja
         KasirController kasir = new KasirController();
-        PesananModel pesanan = kasir.inputPesanan(); // Sesuai UML: Kasir menghasilkan Pesanan
+        PesananModel pesanan = kasir.inputPesanan();
         
         DefaultTableModel modelOrder = (DefaultTableModel) tableProsesOrderan.getModel();
         double hargaSatuan = CurrencyHelper.parseRupiah(hargaMenuStr);
 
-        /* Memanggil inputPesanan pada model Pesanan.
-        Fungsi ini secara otomatis akan:
-        - Cek duplikasi: jika ID sudah ada, panggil tambahItem().
-        - Jika belum ada: lakukan model.addRow() (Insert ke tabel proses).
-        */
+        // Memasukkan data ke keranjang belanja (otomatis handling akumulasi qty jika item duplikat)
         pesanan.inputPesanan(modelOrder, idMenu, namaMenu, hargaSatuan);
 
-        // 5. Update Total Pembayaran Menggunakan Logika Model
+        // 5. Kalkulasi Ulang Total Biaya Belanja Aktual
         double totalPembayaran = pesanan.hitungTotal(modelOrder);
         inputProsesTotalPembayaran.setText(CurrencyHelper.formatRupiah(totalPembayaran));
 
-        // 6. Sinkronisasi UI Kembalian Secara Real-time
+        // 6. Sinkronisasi UI Warna Indikator Kembalian Uang Tunai
         try
         {
             String uangTunaiStr = inputUangTunaiDiterima.getText().trim();
@@ -6222,16 +6765,17 @@ public class DashboardFrame extends javax.swing.JFrame {
             
             if (uangTunaiDiterima >= totalPembayaran)
             {
-                inputProsesKembalian.setForeground(new Color(0, 153, 51)); // Hijau
+                inputProsesKembalian.setForeground(new Color(0, 153, 51)); // Hijau (Uang Cukup / Lebih)
             }
             else
             {
-                inputProsesKembalian.setForeground(new Color(255, 0, 0)); // Merah
+                inputProsesKembalian.setForeground(new Color(255, 0, 0)); // Merah (Uang Kurang)
             }
         }
         catch (Exception e)
         {
             inputProsesKembalian.setText("Rp 0");
+            inputProsesKembalian.setForeground(UIManager.getColor("Label.foreground"));
         }
     }
 
@@ -7670,38 +8214,30 @@ public class DashboardFrame extends javax.swing.JFrame {
 
     private void comboKategoriMenuItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_comboKategoriMenuItemStateChanged
         
-
-        // 1. Validasi Status Seleksi
-        // Mencegah double-run: hanya eksekusi saat item baru benar-benar dipilih
+        // 1. Amankan pemicu event hanya saat item dipilih murni oleh user
         if (evt.getStateChange() == java.awt.event.ItemEvent.SELECTED) 
         {
-            // 2. Inisialisasi UI & State Loading
-            this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+            if (comboKategoriMenu.getSelectedItem() == null) return;
+
+            this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
             
             DefaultTableModel model = (DefaultTableModel) tablePilihMenu.getModel();
-            model.setRowCount(0); // Reset data lama agar tidak tumpang tindih
+            model.setRowCount(0); 
 
             String selectedKategori = comboKategoriMenu.getSelectedItem().toString();
 
-            // 3. Query SQL Dinamis dengan Filter Kategori & Audit Stok
-            /* Clause WHERE menangani dua kondisi: 
-            Jika '-- Semua Kategori --' dipilih, abaikan filter kategori.
-            Jika kategori spesifik dipilih, tampilkan menu yang sesuai. */
+            // 2. Query Hubungan Berantai (Menu -> Resep -> Bahan) dengan Filter Kategori
             String sql = "SELECT m.id_menu, k.nama_kategori, m.nama_menu, m.harga, " +
-                        "CASE " +
-                        "  WHEN EXISTS ( " +
-                        "    SELECT 1 FROM resep r " +
-                        "    JOIN bahan b ON r.id_bahan = b.id_bahan " +
-                        "    WHERE r.id_menu = m.id_menu AND b.stok < r.takaran " +
-                        "  ) THEN 'Habis' " +
-                        "  ELSE 'Tersedia' " +
-                        "END AS status_realtime " +
-                        "FROM menu m " +
-                        "JOIN kategori_menu k ON m.id_kategori = k.id_kategori " +
-                        "WHERE k.nama_kategori = ? OR ? = '-- Semua Kategori --'";
+                         "  (SELECT COUNT(*) FROM resep r WHERE r.id_menu = m.id_menu) AS jml_resep, " +
+                         "  (SELECT COUNT(*) FROM resep r JOIN bahan b ON r.id_bahan = b.id_bahan " +
+                         "   WHERE r.id_menu = m.id_menu AND b.stok < r.takaran) AS bahan_kurang " +
+                         "FROM menu m " +
+                         "JOIN kategori_menu k ON m.id_kategori = k.id_kategori " +
+                         "WHERE k.nama_kategori = ? OR ? = '-- Semua Kategori --' " +
+                         "ORDER BY m.id_menu ASC";
 
             try (Connection conn = com.nasgor.pos.config.DatabaseConfig.getConnection();
-                PreparedStatement ps = conn.prepareStatement(sql))
+                 PreparedStatement ps = conn.prepareStatement(sql))
             {
                 ps.setString(1, selectedKategori);
                 ps.setString(2, selectedKategori);
@@ -7710,14 +8246,22 @@ public class DashboardFrame extends javax.swing.JFrame {
                 {
                     while (rs.next())
                     {
-                        // 4. Masukkan data ke model tabel katalog
+                        int jmlResep = rs.getInt("jml_resep");
+                        int bahanKurang = rs.getInt("bahan_kurang");
+                        
+                        // 3. Klasifikasi Akurasi 3 Status Utama Restoran
+                        String statusTersedia = "Tidak Tersedia";
+                        if (jmlResep > 0) {
+                            statusTersedia = (bahanKurang == 0) ? "Tersedia" : "Habis";
+                        }
+
                         model.addRow(new Object[] 
                         {
                             rs.getString("id_menu"),
                             rs.getString("nama_kategori"),
                             rs.getString("nama_menu"),
                             CurrencyHelper.formatRupiah(rs.getDouble("harga")),
-                            rs.getString("status_realtime")
+                            statusTersedia
                         });
                     }
                 }
@@ -7727,13 +8271,11 @@ public class DashboardFrame extends javax.swing.JFrame {
                 System.err.println("[Kasir Error] Filter kategori gagal: " + e.getMessage());
                 javax.swing.JOptionPane.showMessageDialog(this, 
                     "Gagal memfilter menu: " + e.getMessage(), 
-                    "Database Error", 
-                    javax.swing.JOptionPane.ERROR_MESSAGE);
+                    "Database Error", javax.swing.JOptionPane.ERROR_MESSAGE);
             }
             finally
             {
-                // 5. Restore UI State
-                this.setCursor(Cursor.getDefaultCursor());
+                this.setCursor(java.awt.Cursor.getDefaultCursor());
             }
         }
             
@@ -8295,7 +8837,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private void jTabbedPane1StateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_jTabbedPane1StateChanged
         // TODO add your handling code here:
 
-        int tabIndex = tabbedMaster.getSelectedIndex();
+        int tabIndex = jTabbedPane1.getSelectedIndex();
         
         System.out.println("[DEBUG] Tab index: " + tabIndex);
 
@@ -8303,17 +8845,26 @@ public class DashboardFrame extends javax.swing.JFrame {
         {
             case 0:
             {
-                setupMasterBahanFrame();
+                setupDashboardAdminFrame();
+                System.out.println("[DEBUG] Dashboard Admin tab selected, setupDashboardAdminFrame() called.");
                 return;
             }
             case 1:
             {
-                setupTransaksiPenjualanFrame();
+                setupMasterBahanFrame();
+                System.out.println("[DEBUG] Master Bahan tab selected, setupMasterBahanFrame() called.");
                 return;
             }
             case 2:
             {
+                setupTransaksiPenjualanFrame();
+                System.out.println("[DEBUG] Transaksi Penjualan tab selected, setupTransaksiPenjualanFrame() called.");
+                return;
+            }
+            case 3:
+            {
                 setupLaporanPenjualanFrame();
+                System.out.println("[DEBUG] Laporan Penjualan tab selected, setupLaporanPenjualanFrame() called.");
                 return;
             }
         }
@@ -8563,9 +9114,11 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JPanel LaporanPenjualan;
     private javax.swing.JPanel LaporanStokInventaris;
     private javax.swing.JPanel MenuPanel;
+    private javax.swing.JPanel NavigasiDashboardAdmin;
     private javax.swing.JPanel NavigasiLaporan;
     private javax.swing.JPanel NavigasiMaster;
     private javax.swing.JPanel NavigasiTransaksi;
+    private javax.swing.JPanel PanelPieChartGrafikMetodePembayaran;
     private javax.swing.JPanel ProsesOrderan;
     private javax.swing.JPanel ResepPanel;
     private javax.swing.JPanel RestockPanel;
@@ -8638,6 +9191,12 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JTextField inputUangTunaiDiterima;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JLabel jLabel10;
+    private javax.swing.JLabel jLabel100;
+    private javax.swing.JLabel jLabel101;
+    private javax.swing.JLabel jLabel102;
+    private javax.swing.JLabel jLabel103;
+    private javax.swing.JLabel jLabel107;
+    private javax.swing.JLabel jLabel108;
     private javax.swing.JLabel jLabel11;
     private javax.swing.JLabel jLabel12;
     private javax.swing.JLabel jLabel13;
@@ -8673,13 +9232,13 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel40;
     private javax.swing.JLabel jLabel41;
     private javax.swing.JLabel jLabel42;
-    private javax.swing.JLabel jLabel43;
     private javax.swing.JLabel jLabel44;
     private javax.swing.JLabel jLabel45;
     private javax.swing.JLabel jLabel46;
     private javax.swing.JLabel jLabel47;
     private javax.swing.JLabel jLabel48;
     private javax.swing.JLabel jLabel49;
+    private javax.swing.JLabel jLabel5;
     private javax.swing.JLabel jLabel50;
     private javax.swing.JLabel jLabel51;
     private javax.swing.JLabel jLabel52;
@@ -8690,6 +9249,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel57;
     private javax.swing.JLabel jLabel58;
     private javax.swing.JLabel jLabel59;
+    private javax.swing.JLabel jLabel6;
     private javax.swing.JLabel jLabel60;
     private javax.swing.JLabel jLabel61;
     private javax.swing.JLabel jLabel62;
@@ -8714,6 +9274,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel8;
     private javax.swing.JLabel jLabel80;
     private javax.swing.JLabel jLabel81;
+    private javax.swing.JLabel jLabel82;
     private javax.swing.JLabel jLabel83;
     private javax.swing.JLabel jLabel84;
     private javax.swing.JLabel jLabel85;
@@ -8731,6 +9292,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel jLabel96;
     private javax.swing.JLabel jLabel97;
     private javax.swing.JLabel jLabel98;
+    private javax.swing.JLabel jLabel99;
     private javax.swing.JPanel jPanel1;
     private javax.swing.JPanel jPanel10;
     private javax.swing.JPanel jPanel11;
@@ -8742,9 +9304,9 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JPanel jPanel17;
     private javax.swing.JPanel jPanel18;
     private javax.swing.JPanel jPanel19;
+    private javax.swing.JPanel jPanel2;
     private javax.swing.JPanel jPanel20;
     private javax.swing.JPanel jPanel21;
-    private javax.swing.JPanel jPanel22;
     private javax.swing.JPanel jPanel23;
     private javax.swing.JPanel jPanel24;
     private javax.swing.JPanel jPanel25;
@@ -8756,6 +9318,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JPanel jPanel30;
     private javax.swing.JPanel jPanel31;
     private javax.swing.JPanel jPanel32;
+    private javax.swing.JPanel jPanel33;
     private javax.swing.JPanel jPanel34;
     private javax.swing.JPanel jPanel35;
     private javax.swing.JPanel jPanel36;
@@ -8793,13 +9356,21 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JPanel jPanel65;
     private javax.swing.JPanel jPanel66;
     private javax.swing.JPanel jPanel67;
+    private javax.swing.JPanel jPanel68;
     private javax.swing.JPanel jPanel69;
     private javax.swing.JPanel jPanel7;
+    private javax.swing.JPanel jPanel70;
+    private javax.swing.JPanel jPanel71;
+    private javax.swing.JPanel jPanel72;
+    private javax.swing.JPanel jPanel73;
     private javax.swing.JPanel jPanel74;
     private javax.swing.JPanel jPanel75;
     private javax.swing.JPanel jPanel76;
     private javax.swing.JPanel jPanel77;
+    private javax.swing.JPanel jPanel78;
     private javax.swing.JPanel jPanel8;
+    private javax.swing.JPanel jPanel81;
+    private javax.swing.JPanel jPanel82;
     private javax.swing.JPanel jPanel9;
     private javax.swing.JScrollPane jScrollPane1;
     private javax.swing.JScrollPane jScrollPane10;
@@ -8810,8 +9381,10 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JScrollPane jScrollPane15;
     private javax.swing.JScrollPane jScrollPane16;
     private javax.swing.JScrollPane jScrollPane17;
+    private javax.swing.JScrollPane jScrollPane18;
     private javax.swing.JScrollPane jScrollPane19;
     private javax.swing.JScrollPane jScrollPane2;
+    private javax.swing.JScrollPane jScrollPane20;
     private javax.swing.JScrollPane jScrollPane3;
     private javax.swing.JScrollPane jScrollPane4;
     private javax.swing.JScrollPane jScrollPane5;
@@ -8820,7 +9393,6 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JScrollPane jScrollPane8;
     private javax.swing.JScrollPane jScrollPane9;
     private javax.swing.JTabbedPane jTabbedPane1;
-    private javax.swing.JLabel labelBahanAktif;
     private javax.swing.JLabel labelBahanPalingBanyakDibeli;
     private javax.swing.JLabel labelLabaKotorGrossProfit;
     private javax.swing.JLabel labelLaporanBahanCepatHabis;
@@ -8831,9 +9403,9 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel labelLaporanTotalNilaiAset;
     private javax.swing.JLabel labelLaporanTotalOmzet;
     private javax.swing.JLabel labelLaporanTotalTransaksi;
-    private javax.swing.JLabel labelMenuTerdaftar;
+    private javax.swing.JLabel labelMenuHabis;
+    private javax.swing.JLabel labelMenuTanpaResep;
     private javax.swing.JLabel labelMenuTersedia;
-    private javax.swing.JLabel labelMenuTidakTersedia;
     private javax.swing.JLabel labelMitraAktif;
     private javax.swing.JLabel labelRestockDibawahMinimum;
     private javax.swing.JTextField labelRestockNamaAdmin;
@@ -8844,10 +9416,14 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel labelSupplierUtama;
     private javax.swing.JLabel labelTopSuppplier;
     private javax.swing.JLabel labelTotalBahan;
+    private javax.swing.JLabel labelTotalBahanKritis;
     private javax.swing.JLabel labelTotalKategori;
+    private javax.swing.JLabel labelTotalKomposisi;
     private javax.swing.JLabel labelTotalMenu;
+    private javax.swing.JLabel labelTotalMenuSiapJual;
     private javax.swing.JLabel labelTotalNilaiPengadaan;
     private javax.swing.JLabel labelTotalOmzetRevenue;
+    private javax.swing.JLabel labelTotalPendapatanHariIni;
     private javax.swing.JLabel labelTotalPengeluaranBulanIni;
     private javax.swing.JLabel labelTotalPengeluaranExpense;
     private javax.swing.JLabel labelTotalResep;
@@ -8857,10 +9433,12 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JLabel labelTotalStokMenipis;
     private javax.swing.JLabel labelTotalSupplier;
     private javax.swing.JLabel labelTotalTransaksiRestok;
+    private javax.swing.JLabel labelTotalTransaksiSelesai;
     private javax.swing.JLabel labelTotalUser;
     private javax.swing.JLabel labelUserRole;
     private javax.swing.JLabel labelUsername;
     private javax.swing.JPanel paneLineChartTrenPenjualan;
+    private javax.swing.JPanel panelBarChartGrafikTrenPenjualan7Hari;
     private javax.swing.JPanel panelChartIncomeVsExpense;
     private javax.swing.JPanel panelChartLaporan5StokRendah;
     private javax.swing.JPanel panelChartLaporanKomposisiSatuan;
@@ -8873,6 +9451,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JTabbedPane tabbedMaster;
     private javax.swing.JTabbedPane tabbedTransaksi;
     private javax.swing.JTable tabelLaporanLogTransaksi;
+    private javax.swing.JTable tableAktivitasTransaksiTerakhir;
     private javax.swing.JTable tableAnalisisHPPandProfitabilitas;
     private javax.swing.JTable tableBukuKasTerpadu;
     private javax.swing.JTable tableDetailItemPembelian;
@@ -8885,6 +9464,7 @@ public class DashboardFrame extends javax.swing.JFrame {
     private javax.swing.JTable tableMasterResep;
     private javax.swing.JTable tableMasterSupplier;
     private javax.swing.JTable tableMasterUser;
+    private javax.swing.JTable tablePeringatanStokBahan;
     private javax.swing.JTable tablePilihMenu;
     private javax.swing.JTable tableProsesOrderan;
     private javax.swing.JTable tableRestockTransaksi;

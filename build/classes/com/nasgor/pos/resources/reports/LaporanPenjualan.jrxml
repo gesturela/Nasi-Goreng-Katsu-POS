@@ -1,0 +1,369 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="LaporanAnalisisKeuanganTerpadu" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="bc637c35-bb60-4560-bf87-6e6912384a51">
+    <property name="com.jaspersoft.studio.data.sql.tables" value=""/>
+    <property name="com.jaspersoft.studio.data.defaultdataadapter" value="MySQL_NasgorKatsu"/>
+    
+    <subDataset name="DatasetMarginDonut" uuid="f1b7d532-a1b6-4dfc-bc32-11a8a2d3b4cf">
+        <queryString language="SQL">
+            <![CDATA[SELECT 
+                'Laba Kotor' AS label, 
+                ( ( (SELECT IFNULL(SUM(total_harga), 0) FROM transaksi) - (SELECT IFNULL(SUM(total_beli), 0) FROM pembelian_bahan) ) / (SELECT CASE WHEN SUM(total_harga) = 0 THEN 1 ELSE SUM(total_harga) END FROM transaksi) * 100 ) AS nilai
+            UNION ALL
+            SELECT 
+                'Beban Modal' AS label, 
+                ( (SELECT IFNULL(SUM(total_beli), 0) FROM pembelian_bahan) / (SELECT CASE WHEN SUM(total_harga) = 0 THEN 1 ELSE SUM(total_harga) END FROM transaksi) * 100 ) AS nilai]]>
+        </queryString>
+        <field name="label" class="java.lang.String"/>
+        <field name="nilai" class="java.lang.Double"/>
+    </subDataset>
+
+<subDataset name="DatasetIncomeVsExpense" uuid="818318bb-0294-4b59-994c-83b38c29015c">
+        <queryString language="SQL">
+            <![CDATA[SELECT tgl, SUM(income) AS total_income, SUM(expense) AS total_expense 
+            FROM (
+                SELECT DATE(tanggal) AS tgl, total_harga AS income, 0 AS expense FROM transaksi 
+                UNION ALL 
+                SELECT DATE(tanggal_pembelian) AS tgl, 0 AS income, total_beli AS expense FROM pembelian_bahan
+            ) combined 
+            GROUP BY tgl ORDER BY tgl ASC]]>
+        </queryString>
+        <field name="tgl" class="java.util.Date"/>
+        <field name="total_income" class="java.lang.Double"/>
+        <field name="total_expense" class="java.lang.Double"/>
+    </subDataset>
+
+    <subDataset name="DatasetPerformaKasir" uuid="f56b3e94-9844-4b58-963d-4c3116892fc6">
+        <queryString language="SQL">
+            <![CDATA[SELECT u.nama_user, SUM(t.total_harga) AS total_omzet 
+            FROM transaksi t JOIN `user` u ON t.id_user = u.id_user 
+            GROUP BY u.nama_user ORDER BY total_omzet DESC]]>
+        </queryString>
+        <field name="nama_user" class="java.lang.String"/>
+        <field name="total_omzet" class="java.lang.Double"/>
+    </subDataset>
+
+    <queryString language="SQL">
+        <![CDATA[SELECT 
+            dt.id_detail_transaksi,
+            t.id_transaksi,
+            t.tanggal AS waktu_transaksi,
+            u.nama_user,
+            t.metode_bayar,
+            m.nama_menu,
+            dt.jumlah,
+            dt.harga_snapshot AS harga_satuan,
+            dt.subtotal AS subtotal_item,
+            t.total_harga AS total_nota
+        FROM transaksi t
+        JOIN `user` u ON t.id_user = u.id_user
+        JOIN detail_transaksi dt ON t.id_transaksi = dt.id_transaksi
+        JOIN menu m ON dt.id_menu = m.id_menu
+        ORDER BY t.tanggal DESC, t.id_transaksi DESC]]>
+    </queryString>
+    
+    <field name="id_detail_transaksi" class="java.lang.String"/>
+    <field name="id_transaksi" class="java.lang.String"/>
+    <field name="waktu_transaksi" class="java.sql.Timestamp"/>
+    <field name="nama_user" class="java.lang.String"/>
+    <field name="metode_bayar" class="java.lang.String"/>
+    <field name="nama_menu" class="java.lang.String"/>
+    <field name="jumlah" class="java.lang.Integer"/>
+    <field name="harga_satuan" class="java.lang.Double"/>
+    <field name="subtotal_item" class="java.lang.Double"/>
+    <field name="total_nota" class="java.lang.Double"/>
+
+    <variable name="GrandTotalOmzet" class="java.lang.Double" calculation="Sum">
+        <variableExpression><![CDATA[$F{subtotal_item}]]></variableExpression>
+    </variable>
+
+    <group name="GroupNotaTransaksi">
+        <groupExpression><![CDATA[$F{id_transaksi}]]></groupExpression>
+        <groupHeader>
+            <band height="50">
+                <rectangle>
+                    <reportElement x="0" y="0" width="555" height="22" backcolor="#F4F6F9" uuid="02860cd7-293e-46aa-bf7d-944a9562dc62"/>
+                    <graphicElement><pen lineColor="#DDE2EB"/></graphicElement>
+                </rectangle>
+                <staticText>
+                    <reportElement x="8" y="4" width="62" height="14" uuid="a49257e1-8854-4712-a72a-9cb2657e3352"/>
+                    <textElement><font fontName="Arial" size="8" isBold="true"/></textElement>
+                    <text><![CDATA[ID Transaksi:]]></text>
+                </staticText>
+                <textField>
+                    <reportElement x="70" y="4" width="90" height="14" mode="Opaque" backcolor="#2E4053" uuid="71b2d075-8495-4672-97b7-393bf7167657"/>
+                    <textElement><font fontName="Arial" size="8" isBold="true"/></textElement>
+                    <textFieldExpression><![CDATA[$F{id_transaksi}]]></textFieldExpression>
+                </textField>
+                <staticText>
+                    <reportElement x="165" y="4" width="35" height="14" uuid="7a14e910-bc29-455b-b9f1-33499b7b9d40"/>
+                    <textElement><font fontName="Arial" size="8"/></textElement>
+                    <text><![CDATA[Waktu:]]></text>
+                </staticText>
+                <textField pattern="dd/MM/yyyy HH:mm">
+                    <reportElement x="200" y="4" width="100" height="14" uuid="b91a329d-472b-4573-b26a-912df0827361"/>
+                    <textElement><font fontName="Arial" size="8"/></textElement>
+                    <textFieldExpression><![CDATA[$F{waktu_transaksi}]]></textFieldExpression>
+                </textField>
+                <staticText>
+                    <reportElement x="305" y="4" width="30" height="14" uuid="543a7261-eb32-4752-9b2d-192a38a74652"/>
+                    <textElement><font fontName="Arial" size="8"/></textElement>
+                    <text><![CDATA[Kasir:]]></text>
+                </staticText>
+                <textField>
+                    <reportElement x="335" y="4" width="80" height="14" uuid="e6b219cf-93d2-43fa-92b1-50ea5436d2c4"/>
+                    <textElement><font fontName="Arial" size="8"/></textElement>
+                    <textFieldExpression><![CDATA[$F{nama_user}]]></textFieldExpression>
+                </textField>
+                <staticText>
+                    <reportElement x="425" y="4" width="55" height="14" uuid="cf01b2a6-df32-4e2b-982d-1149e8a7c265"/>
+                    <textElement><font fontName="Arial" size="8"/></textElement>
+                    <text><![CDATA[Metode Bayar:]]></text>
+                </staticText>
+                <textField>
+                    <reportElement x="480" y="4" width="68" height="14" mode="Opaque" backcolor="#27AE60" uuid="29b8c01e-ff32-4e9a-bb2d-74e2d36ab4ef"/>
+                    <textElement><font fontName="Arial" size="8" isBold="true"/></textElement>
+                    <textFieldExpression><![CDATA[$F{metode_bayar}]]></textFieldExpression>
+                </textField>
+                <staticText>
+                    <reportElement x="15" y="30" width="95" height="14" uuid="7c92b01d-ee42-49da-8b2d-93e1c25ab4ef"/>
+                    <textElement><font fontName="Arial" size="9" isBold="true"/></textElement>
+                    <text><![CDATA[ID Detail Item]]></text>
+                </staticText>
+                <staticText>
+                    <reportElement x="120" y="30" width="180" height="14" uuid="3c9210fa-dd42-4e12-bb2d-47e2c35abff2"/>
+                    <textElement><font fontName="Arial" size="9" isBold="true"/></textElement>
+                    <text><![CDATA[Nama Menu Resto]]></text>
+                </staticText>
+                <staticText>
+                    <reportElement x="310" y="30" width="45" height="14" uuid="8d92301f-cc42-4f32-aa2d-58d23ab490ef"/>
+                    <textElement textAlignment="Center"><font fontName="Arial" size="9" isBold="true"/></textElement>
+                    <text><![CDATA[Jumlah]]></text>
+                </staticText>
+                <staticText>
+                    <reportElement x="365" y="30" width="85" height="14" uuid="0d92402e-bb42-4d23-992d-69e24bc491ef"/>
+                    <textElement textAlignment="Right"><font fontName="Arial" size="9" isBold="true"/></textElement>
+                    <text><![CDATA[Harga Snapshot]]></text>
+                </staticText>
+                <staticText>
+                    <reportElement x="460" y="30" width="85" height="14" uuid="1d92503d-aa42-4c34-882d-79f25cd492ef"/>
+                    <textElement textAlignment="Right"><font fontName="Arial" size="9" isBold="true"/></textElement>
+                    <text><![CDATA[Subtotal]]></text>
+                </staticText>
+                <line>
+                    <reportElement x="10" y="46" width="535" height="1" uuid="bd935433-0042-4234-881d-7df356a49cfb"/>
+                    <graphicElement><pen lineWidth="0.5" lineColor="#BDC3C7"/></graphicElement>
+                </line>
+            </band>
+        </groupHeader>
+        <groupFooter>
+            <band height="20">
+                <staticText>
+                    <reportElement x="365" y="2" width="85" height="14" uuid="2d92604c-9942-4b45-772d-8af26de493ef"/>
+                    <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="Arial" size="8" isBold="true"/></textElement>
+                    <text><![CDATA[Total Nota:]]></text>
+                </staticText>
+                <textField pattern="Rp #,##0">
+                    <reportElement x="460" y="2" width="85" height="14" forecolor="#2C3E50" uuid="3d92705b-8842-4a56-662d-9bf27ef494ef"/>
+                    <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="Arial" size="8" isBold="true"/></textElement>
+                    <textFieldExpression><![CDATA[$F{total_nota}]]></textFieldExpression>
+                </textField>
+                <line>
+                    <reportElement x="380" y="0" width="165" height="1" uuid="4d92806a-7742-4967-552d-0cf28fa495ef"/>
+                    <graphicElement><pen lineWidth="0.5" lineStyle="Dashed" lineColor="#BDC3C7"/></graphicElement>
+                </line>
+            </band>
+        </groupFooter>
+    </group>
+
+    <title>
+        <band height="70" splitType="Stretch">
+            <staticText>
+                <reportElement x="0" y="5" width="555" height="24" uuid="5d929079-6642-4878-442d-1df290a496ef"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Arial" size="16" isBold="true"/></textElement>
+                <text><![CDATA[RESTO NASI GORENG KATSU]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="0" y="29" width="555" height="15" forecolor="#566573" uuid="6d930088-5542-4789-332d-2df301b497ef"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Arial" size="10" isItalic="true"/></textElement>
+                <text><![CDATA[Laporan Keuangan & Akuntabilitas Operasional Terpadu]]></text>
+            </staticText>
+            <line>
+                <reportElement x="0" y="65" width="555" height="1" uuid="8d932106-3342-4501-112d-4df323d499ef"/>
+                <graphicElement><pen lineWidth="1.5" lineColor="#2C3E50"/></graphicElement>
+            </line>
+        </band>
+    </title>
+
+    <detail>
+        <band height="18" splitType="Stretch">
+            <textField>
+                <reportElement x="15" y="2" width="95" height="14" uuid="9d933215-2242-4412-002d-5df334e49afc"/>
+                <textElement verticalAlignment="Middle"><font fontName="Arial" size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{id_detail_transaksi}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="120" y="2" width="180" height="14" uuid="ad934324-1142-4323-991d-6df345f49bfa"/>
+                <textElement verticalAlignment="Middle"><font fontName="Arial" size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{nama_menu}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="310" y="2" width="45" height="14" uuid="cd936542-9932-4145-771d-8df367b49dfc"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font fontName="Arial" size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{jumlah}]]></textFieldExpression>
+            </textField>
+            <textField pattern="Rp #,##0">
+                <reportElement x="365" y="2" width="85" height="14" uuid="bd935433-0042-4234-881d-7df356a49cfb"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="Arial" size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{harga_satuan}]]></textFieldExpression>
+            </textField>
+            <textField pattern="Rp #,##0">
+                <reportElement x="460" y="2" width="85" height="14" uuid="cd936542-9932-4145-771d-8df367b49dfc"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="Arial" size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{subtotal_item}]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+
+    <pageFooter>
+        <band height="25" splitType="Stretch">
+            <textField pattern="dd/MM/yyyy HH:mm:ss">
+                <reportElement x="10" y="5" width="150" height="15" forecolor="#7F8C8D" uuid="dd937651-8832-4056-661d-9df378c49efd"/>
+                <textElement><font fontName="Arial" size="7" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="435" y="5" width="80" height="15" forecolor="#7F8C8D" uuid="ed938760-7732-4f67-551d-0df389d49ffe"/>
+                <textElement textAlignment="Right"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA["Halaman " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+            <textField evaluationTime="Report">
+                <reportElement x="515" y="5" width="30" height="15" forecolor="#7F8C8D" uuid="fd939871-6632-4e78-441d-1df39ae49ffd"/>
+                <textElement textAlignment="Left"><font fontName="Arial" size="7"/></textElement>
+                <textFieldExpression><![CDATA[" dari " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+        </band>
+    </pageFooter>
+
+    <summary>
+        <band height="460" splitType="Stretch">
+            <line>
+                <reportElement x="0" y="5" width="555" height="1" uuid="8a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d"/>
+                <graphicElement><pen lineWidth="1.5" lineStyle="Double" lineColor="#2C3E50"/></graphicElement>
+            </line>
+            <staticText>
+                <reportElement x="240" y="12" width="180" height="16" uuid="9b2c3d4e-5f6a-7b8c-9d0e-1f2a3b4c5d6e"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="Arial" size="11" isBold="true"/></textElement>
+                <text><![CDATA[GRAND TOTAL OMZET PENJUALAN:]]></text>
+            </staticText>
+            <textField pattern="Rp #,##0">
+                <reportElement x="430" y="12" width="115" height="16" forecolor="#27AE60" uuid="0c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font fontName="Arial" size="11" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$V{GrandTotalOmzet}]]></textFieldExpression>
+            </textField>
+            
+            <line>
+                <reportElement x="0" y="35" width="555" height="1" uuid="3e4f5a6b-7c8d-9e0f-1a2b-3c4d5e6f7a8b"/>
+                <graphicElement><pen lineWidth="0.5" lineColor="#BDC3C7"/></graphicElement>
+            </line>
+
+            <staticText>
+                <reportElement x="0" y="45" width="260" height="14" forecolor="#2C3E50" uuid="4f5a6b7c-8d9e-0f1a-2b3c-4d5e6f7a8b9c"/>
+                <textElement><font fontName="Arial" size="9" isBold="true"/></textElement>
+                <text><![CDATA[1. Komparasi Rasio Margin Profit & Beban Modal Resto]]></text>
+            </staticText>
+            <pieChart>
+                <chart evaluationTime="Report">
+                    <reportElement x="0" y="65" width="260" height="175" uuid="9a81b7e6-7b43-41bb-bd7a-e45f8cb47d92"/>
+                    <chartTitle/><chartSubtitle/>
+                    <chartLegend>
+                        <font fontName="Arial" size="8"/>
+                    </chartLegend>
+                </chart>
+                <pieDataset>
+                    <dataset>
+                        <datasetRun subDataset="DatasetMarginDonut">
+                            <connectionExpression><![CDATA[$P{REPORT_CONNECTION}]]></connectionExpression>
+                        </datasetRun>
+                    </dataset>
+                    <keyExpression><![CDATA[$F{label}]]></keyExpression>
+                    <valueExpression><![CDATA[$F{nilai}]]></valueExpression>
+                    <labelExpression><![CDATA[String.format("%.1f%%", $F{nilai})]]></labelExpression>
+                </pieDataset>
+                <piePlot isCircular="true">
+                    <plot/>
+                    <itemLabel/>
+                </piePlot>
+            </pieChart>
+
+            <staticText>
+                <reportElement x="285" y="45" width="260" height="14" forecolor="#2C3E50" uuid="7b8c9d0e-1f2a-3b4c-5d6e-7f8a9b0c1d2e"/>
+                <textElement><font fontName="Arial" size="9" isBold="true"/></textElement>
+                <text><![CDATA[2. Peringkat Akuntabilitas Performa Omzet Staf Kasir]]></text>
+            </staticText>
+            <barChart>
+                <chart evaluationTime="Report">
+                    <reportElement x="285" y="65" width="260" height="175" uuid="8c9d0e1f-2a3b-4c5d-6e7f-8a9b0c1d2e3f"/>
+                    <chartTitle/><chartSubtitle/>
+                    <chartLegend>
+                        <font fontName="Arial" size="8"/>
+                    </chartLegend>
+                </chart>
+                <categoryDataset>
+                    <dataset>
+                        <datasetRun subDataset="DatasetPerformaKasir">
+                            <connectionExpression><![CDATA[$P{REPORT_CONNECTION}]]></connectionExpression>
+                        </datasetRun>
+                    </dataset>
+                    <categorySeries>
+                        <seriesExpression><![CDATA["Omzet Staf Kasir"]]></seriesExpression>
+                        <categoryExpression><![CDATA[$F{nama_user}]]></categoryExpression>
+                        <valueExpression><![CDATA[$F{total_omzet}]]></valueExpression>
+                    </categorySeries>
+                </categoryDataset>
+                <barPlot>
+                    <plot orientation="Horizontal"/>
+                    <itemLabel/>
+                    <categoryAxisFormat><axisFormat/></categoryAxisFormat>
+                    <valueAxisFormat><axisFormat/></valueAxisFormat>
+                </barPlot>
+            </barChart>
+
+            <staticText>
+                <reportElement x="0" y="255" width="545" height="14" forecolor="#2C3E50" uuid="5e945437-0032-4834-880d-7df450a49f97"/>
+                <textElement><font fontName="Arial" size="9" isBold="true"/></textElement>
+                <text><![CDATA[3. Analisis Fluktuasi Buku Kas Berkala (Pendapatan Penjualan vs Pengeluaran Bahan Baku)]]></text>
+            </staticText>
+            <lineChart>
+                <chart evaluationTime="Report">
+                    <reportElement x="0" y="275" width="545" height="170" uuid="e9bc6625-cf2d-45db-9c84-1b777a4143a5"/>
+                    <chartTitle/><chartSubtitle/>
+                    <chartLegend>
+                        <font fontName="Arial" size="8"/>
+                    </chartLegend>
+                </chart>
+                <categoryDataset>
+                    <dataset>
+                        <datasetRun subDataset="DatasetIncomeVsExpense">
+                            <connectionExpression><![CDATA[$P{REPORT_CONNECTION}]]></connectionExpression>
+                        </datasetRun>
+                    </dataset>
+                    <categorySeries>
+                        <seriesExpression><![CDATA["Pendapatan (Income)"]]></seriesExpression>
+                        <categoryExpression><![CDATA[new java.text.SimpleDateFormat("dd/MM").format($F{tgl})]]></categoryExpression>
+                        <valueExpression><![CDATA[$F{total_income}]]></valueExpression>
+                    </categorySeries>
+                    <categorySeries>
+                        <seriesExpression><![CDATA["Pengeluaran (Expense)"]]></seriesExpression>
+                        <categoryExpression><![CDATA[new java.text.SimpleDateFormat("dd/MM").format($F{tgl})]]></categoryExpression>
+                        <valueExpression><![CDATA[$F{total_expense}]]></valueExpression>
+                    </categorySeries>
+                </categoryDataset>
+                <linePlot>
+                    <plot/>
+                    <categoryAxisFormat><axisFormat/></categoryAxisFormat>
+                    <valueAxisFormat><axisFormat/></valueAxisFormat>
+                </linePlot>
+            </lineChart>
+        </band>
+    </summary>
+</jasperReport>
