@@ -2198,7 +2198,7 @@ public void configureAccessByRole(String role) {
         jPanel67.add(jLabel84, gridBagConstraints);
 
         jLabel86.setBackground(new java.awt.Color(255, 255, 255));
-        jLabel86.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        jLabel86.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
         jLabel86.setForeground(new java.awt.Color(255, 255, 255));
         jLabel86.setText("NASI GORENG KATSU");
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -2207,7 +2207,7 @@ public void configureAccessByRole(String role) {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 0, 10);
         jPanel67.add(jLabel86, gridBagConstraints);
 
-        jLabel88.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabel88.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         jLabel88.setForeground(java.awt.Color.lightGray);
         jLabel88.setText("Point of Sale & Inventory Management System");
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -2218,7 +2218,7 @@ public void configureAccessByRole(String role) {
         gridBagConstraints.insets = new java.awt.Insets(0, 10, 10, 10);
         jPanel67.add(jLabel88, gridBagConstraints);
 
-        labelUsername.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        labelUsername.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         labelUsername.setForeground(new java.awt.Color(255, 255, 255));
         labelUsername.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         labelUsername.setText("Alee Wongka");
@@ -2229,7 +2229,8 @@ public void configureAccessByRole(String role) {
         gridBagConstraints.insets = new java.awt.Insets(10, 0, 0, 0);
         jPanel67.add(labelUsername, gridBagConstraints);
 
-        buttonLogout.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        buttonLogout.setBackground(new java.awt.Color(153, 0, 0));
+        buttonLogout.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         buttonLogout.setText("Logout");
         buttonLogout.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -2242,7 +2243,7 @@ public void configureAccessByRole(String role) {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         jPanel67.add(buttonLogout, gridBagConstraints);
 
-        labelUserRole.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        labelUserRole.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         labelUserRole.setForeground(new java.awt.Color(255, 255, 255));
         labelUserRole.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         labelUserRole.setText("Role Admin");
@@ -2253,6 +2254,7 @@ public void configureAccessByRole(String role) {
         gridBagConstraints.insets = new java.awt.Insets(0, 0, 10, 0);
         jPanel67.add(labelUserRole, gridBagConstraints);
 
+        jLabel98.setFont(new java.awt.Font("Segoe UI", 0, 14)); // NOI18N
         jLabel98.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         jLabel98.setIcon(new javax.swing.ImageIcon(getClass().getResource("/com/nasgor/pos/resources/icons/account_circle_24dp_E3E3E3_FILL0_wght400_GRAD0_opsz24.png"))); // NOI18N
         gridBagConstraints = new java.awt.GridBagConstraints();
@@ -8821,7 +8823,8 @@ public void configureAccessByRole(String role) {
             case 2:
             {
                 setupTransaksiPenjualanFrame();
-                System.out.println("Tab Index: 2 - Transaksi Penjualan");
+                setupTransaksiPembelianFrame();
+                System.out.println("Tab Index: 2 - Transaksi Penjualan/Pembelian");
                 return;
             }
             case 3:
