@@ -1,9 +1,5 @@
 package com.nasgor.pos.controller;
 import com.nasgor.pos.config.DatabaseConfig;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import org.mindrot.jbcrypt.BCrypt;
 import com.nasgor.pos.utils.UserSession;
 import com.nasgor.pos.view.DashboardFrame;
@@ -11,49 +7,51 @@ import com.nasgor.pos.view.LoginFrame;
 
 public class LoginController {
     public boolean login(String username, String password) {
-        String query = "SELECT * FROM user WHERE username = ?";
+        String query = "SELECT id_user, username, password, nama_user, role FROM user WHERE username = ?";
         
-        try (Connection conn = DatabaseConfig.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(query)) {
-             
-            stmt.setString(1, username);
-            ResultSet rs = stmt.executeQuery();
+        try (java.sql.Connection conn = DatabaseConfig.getConnection()) {
+            if (conn == null) {
+                return false;
+            }
             
-            if (rs.next()) {
-                String storedHash = rs.getString("password");
-                if (BCrypt.checkpw(password, storedHash)) {
+            try (java.sql.PreparedStatement stmt = conn.prepareStatement(query)) {
+                stmt.setString(1, username);
+                
+                try (java.sql.ResultSet rs = stmt.executeQuery()) {
+                    if (rs.next()) {
+                        String storedHash = rs.getString("password");
+                        
+                        if (BCrypt.checkpw(password, storedHash)) {
+                            String idUser = rs.getString("id_user");
+                            String user = rs.getString("username");
+                            String nama = rs.getString("nama_user");
+                            String role = rs.getString("role");
 
-                    // Login berhasil, simpan informasi pengguna di session
-                    UserSession.setIdUser(rs.getString("id_user"));
-                    UserSession.setUsername(rs.getString("username"));
-                    UserSession.setNamaLengkap(rs.getString("nama_user"));
-                    UserSession.setRole(rs.getString("role"));
+                            UserSession.setIdUser(idUser);
+                            UserSession.setUsername(user);
+                            UserSession.setNamaLengkap(nama);
+                            UserSession.setRole(role);
 
-                    if (UserSession.getRole().equalsIgnoreCase("Admin")) {
-
-                        // Tampilkan menu admin
-                        DashboardFrame dashboardFrame = new DashboardFrame();
-                        dashboardFrame.setSize(1280, 1024);
-                        dashboardFrame.setLocationRelativeTo(null);
-                        dashboardFrame.setVisible(true);
-
-                    } else if (UserSession.getRole().equalsIgnoreCase("Kasir")) {
-
-                        // Tampilkan menu kasir
-                        DashboardFrame dashboardFrame = new DashboardFrame();
-                        dashboardFrame.setSize(1280, 1024);
-                        dashboardFrame.setLocationRelativeTo(null);
-                        dashboardFrame.setVisible(true);
+                            if (role != null && (role.equalsIgnoreCase("Admin") || role.equalsIgnoreCase("Kasir"))) {
+                                DashboardFrame dashboardFrame = new DashboardFrame();
+                                dashboardFrame.configureAccessByRole(role);
+                                dashboardFrame.setSize(1280, 1024);
+                                dashboardFrame.setLocationRelativeTo(null);
+                                dashboardFrame.setVisible(true);
+                                return true;
+                            } else {
+                                UserSession.setIdUser(null);
+                                UserSession.setUsername(null);
+                                UserSession.setNamaLengkap(null);
+                                UserSession.setRole(null);
+                                return false;
+                            }
+                        }
                     }
-                    else {
-                        // Tampilkan menu default atau error
-                        LoginController.logout(); // Logout jika role tidak dikenali
-                        return false;
-                    }
-                    return true;
                 }
             }
-        } catch (SQLException e) {
+        } catch (java.sql.SQLException e) {
+            System.err.println("[Critical Error] Gagal melakukan proses autentikasi database: " + e.getMessage());
             e.printStackTrace();
         }
         return false;

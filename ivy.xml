@@ -11,7 +11,7 @@
         <dependency org="org.mindrot" name="jbcrypt" rev="0.4"/>
         
         <dependency org="org.jfree" name="jfreechart" rev="1.5.4"/>
-        <dependency org="net.sf.jasperreports" name="jasperreports" rev="6.20.0"/>
+        <dependency org="net.sf.jasperreports" name="jasperreports" rev="7.0.7"/>
         
         <dependency org="com.fasterxml.jackson.core" name="jackson-core" rev="2.18.2"/>
         <dependency org="org.apache.commons" name="commons-collections4" rev="4.4"/>

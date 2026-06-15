@@ -6,7 +6,6 @@ package com.nasgor.pos;
  */
 
 import com.nasgor.pos.config.DatabaseConfig;
-import com.nasgor.pos.view.DashboardFrame;
 import com.nasgor.pos.view.LoginFrame;
 import com.nasgor.pos.view.theme.UIThemeManager;
 
@@ -36,41 +35,17 @@ public class Main {
             // 3. Jalankan UI jika koneksi sukses
             java.awt.EventQueue.invokeLater(() -> 
             {
-                int mode = JOptionPane.showOptionDialog(null, 
-                    "Pilih mode aplikasi:", 
-                    "Mode Aplikasi", 
-                    JOptionPane.DEFAULT_OPTION, 
-                    JOptionPane.INFORMATION_MESSAGE, 
-                    null, 
-                    new String[]{"Dashboard", "Login"}, // Opsi mode
-                    "Dashboard"); // Default pilihan
-
-                if (mode == 1) 
+                SwingUtilities.invokeLater(() -> 
                 {
-                    SwingUtilities.invokeLater(() -> 
-                    {
-                        // 1. Instansiasi objek tunggal di dalam EDT
-                        LoginFrame loginFrame = new LoginFrame();
-                        
-                        // 2. Atur posisi ke tengah screen sebelum dirender
-                        loginFrame.setLocationRelativeTo(null);
-                        
-                        // 3. Tampilkan frame sebagai langkah final (mencegah window jumping/flicker)
-                        loginFrame.setVisible(true);
-                    });
-                }
-                else 
-                {
-                    SwingUtilities.invokeLater(() -> 
-                    {
-                            // 1. Instansiasi objek tunggal di dalam EDT
-                        DashboardFrame dashboardFrame = new DashboardFrame();
-                        
-                        dashboardFrame.setSize(1280, 1024);
-                        dashboardFrame.setLocationRelativeTo(null);
-                        dashboardFrame.setVisible(true);
-                    });
-                }
+                    // 1. Instansiasi objek tunggal di dalam EDT
+                    LoginFrame loginFrame = new LoginFrame();
+                    
+                    // 2. Atur posisi ke tengah screen sebelum dirender
+                    loginFrame.setLocationRelativeTo(null);
+                    
+                    // 3. Tampilkan frame sebagai langkah final (mencegah window jumping/flicker)
+                    loginFrame.setVisible(true);
+                });
             });
         } 
         else 

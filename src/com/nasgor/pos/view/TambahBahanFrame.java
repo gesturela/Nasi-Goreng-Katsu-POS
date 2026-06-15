@@ -22,6 +22,7 @@ public class TambahBahanFrame extends javax.swing.JDialog {
         initComponents();
 
         inputIdBahan.setText(IdGenerator.generateBahanId());
+        inputStokBahan.setText("0.0");
     }
 
     /**
@@ -39,12 +40,12 @@ public class TambahBahanFrame extends javax.swing.JDialog {
         inputIdBahan = new javax.swing.JTextField();
         jLabel3 = new javax.swing.JLabel();
         inputNamaBahan = new javax.swing.JTextField();
-        jLabel4 = new javax.swing.JLabel();
-        inputStokBahan = new javax.swing.JTextField();
         jLabel5 = new javax.swing.JLabel();
         buttonBatalTambahBahan = new javax.swing.JButton();
         buttonTambahBahan = new javax.swing.JButton();
         checkSatuanBahan = new javax.swing.JComboBox<>();
+        jLabel4 = new javax.swing.JLabel();
+        inputStokBahan = new javax.swing.JTextField();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         getContentPane().setLayout(new java.awt.GridBagLayout());
@@ -96,22 +97,6 @@ public class TambahBahanFrame extends javax.swing.JDialog {
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         getContentPane().add(inputNamaBahan, gridBagConstraints);
 
-        jLabel4.setText("Stok Bahan");
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 3;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        getContentPane().add(jLabel4, gridBagConstraints);
-        gridBagConstraints = new java.awt.GridBagConstraints();
-        gridBagConstraints.gridy = 3;
-        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
-        gridBagConstraints.weightx = 1.0;
-        gridBagConstraints.weighty = 1.0;
-        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
-        getContentPane().add(inputStokBahan, gridBagConstraints);
-
         jLabel5.setText("Satuan Bahan");
         gridBagConstraints = new java.awt.GridBagConstraints();
         gridBagConstraints.gridy = 4;
@@ -158,6 +143,28 @@ public class TambahBahanFrame extends javax.swing.JDialog {
         gridBagConstraints.weighty = 1.0;
         gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
         getContentPane().add(checkSatuanBahan, gridBagConstraints);
+
+        jLabel4.setText("Stok Bahan");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        getContentPane().add(jLabel4, gridBagConstraints);
+
+        inputStokBahan.setEditable(false);
+        inputStokBahan.setBackground(java.awt.Color.lightGray);
+        inputStokBahan.setFocusable(false);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 3;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.BOTH;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.weighty = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(10, 10, 10, 10);
+        getContentPane().add(inputStokBahan, gridBagConstraints);
 
         pack();
     }// </editor-fold>//GEN-END:initComponents

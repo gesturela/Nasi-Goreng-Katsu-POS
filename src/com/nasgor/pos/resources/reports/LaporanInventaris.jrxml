@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="LaporanInventarisBahan" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="e6db3b62-2a8b-4c55-bc24-4f014e7a08b3">
+	<property name="com.jaspersoft.studio.data.defaultdataadapter" value="One Empty Record"/>
+	<parameter name="PARAM_TOTAL_JENIS" class="java.lang.Integer"/>
+	<parameter name="PARAM_STOK_KRITIS" class="java.lang.Integer"/>
+	<parameter name="PARAM_NILAI_ASET" class="java.lang.Double"/>
+	<parameter name="PARAM_BAHAN_LARIS" class="java.lang.String"/>
+	<queryString>
+		<![CDATA[SELECT id_bahan, nama_bahan, stok, satuan FROM bahan ORDER BY stok ASC]]>
+	</queryString>
+	<field name="id_bahan" class="java.lang.String"/>
+	<field name="nama_bahan" class="java.lang.String"/>
+	<field name="stok" class="java.lang.Double"/>
+	<field name="satuan" class="java.lang.String"/>
+	<background>
+		<band splitType="Stretch"/>
+	</background>
+	<title>
+		<band height="150" splitType="Stretch">
+			<rectangle>
+				<reportElement x="0" y="0" width="555" height="50" backcolor="#2C3E50" uuid="9cb45391-995b-4071-a1e3-0dbd32e4340a"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="15" y="10" width="320" height="30" forecolor="#FFFFFF" uuid="ce6833d5-43fc-4df6-b9b1-0e4533b87216"/>
+				<textElement verticalAlignment="Middle">
+					<font fontName="SansSerif" size="16" isBold="true"/>
+				</textElement>
+				<text><![CDATA[LAPORAN INVENTARIS & STOK BAHAN]]></text>
+			</staticText>
+			<textField pattern="dd/MM/yyyy HH:mm:ss">
+				<reportElement x="390" y="15" width="150" height="20" forecolor="#FFFFFF" uuid="38ce5f6f-0764-4f7d-8b6e-2058b69c2d45"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"/>
+				<textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression>
+			</textField>
+			<rectangle radius="6">
+				<reportElement x="0" y="70" width="125" height="60" backcolor="#FAFAFA" uuid="36548a88-c64c-46e8-be93-dc0d7400d905"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineColor="#E0E0E0"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="5" y="75" width="115" height="15" forecolor="#7F8C8D" uuid="ddba4ed1-03aa-4796-a10e-88615f1be1f3"/>
+				<textElement textAlignment="Center">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<text><![CDATA[TOTAL JENIS BAHAN]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="5" y="95" width="115" height="25" forecolor="#2C3E50" uuid="4176532e-8cfa-464a-a57d-9a6a9cf5f88a"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="11" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{PARAM_TOTAL_JENIS} + " Items"]]></textFieldExpression>
+			</textField>
+			<rectangle radius="6">
+				<reportElement x="143" y="70" width="125" height="60" backcolor="#FAFAFA" uuid="1f94eab8-c13c-44fe-b009-cfa455f65c0a"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineColor="#E0E0E0"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="148" y="75" width="115" height="15" forecolor="#7F8C8D" uuid="e2a2fbdb-8149-492c-9eeb-0e39c79fd861"/>
+				<textElement textAlignment="Center">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<text><![CDATA[STOK KRITIS (< 5)]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="148" y="95" width="115" height="25" forecolor="#C0392B" uuid="1494a7c8-2ba1-4381-85b4-73db680a4c87"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="11" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{PARAM_STOK_KRITIS} + " Items"]]></textFieldExpression>
+			</textField>
+			<rectangle radius="6">
+				<reportElement x="286" y="70" width="125" height="60" backcolor="#FAFAFA" uuid="d0dcca9e-1405-4d6a-b02d-657174d52e2f"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineColor="#E0E0E0"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="291" y="75" width="115" height="15" forecolor="#7F8C8D" uuid="62080857-4a8e-490e-9654-0ff5bdd848d8"/>
+				<textElement textAlignment="Center">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<text><![CDATA[TOTAL NILAI ASET]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="291" y="95" width="115" height="25" forecolor="#27AE60" uuid="18f0964b-0bc4-4252-9005-fdac9f0480d5"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="10" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Rp " + java.lang.String.format("%,.0f", $P{PARAM_NILAI_ASET})]]></textFieldExpression>
+			</textField>
+			<rectangle radius="6">
+				<reportElement x="430" y="70" width="125" height="60" backcolor="#FAFAFA" uuid="9f9d3958-30cf-4fdc-bead-32a57994394f"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineColor="#E0E0E0"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="435" y="75" width="115" height="15" forecolor="#7F8C8D" uuid="6f346c1d-b0be-4cc2-a5c6-be8a5074aa9f"/>
+				<textElement textAlignment="Center">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<text><![CDATA[BAHAN CEPAT HABIS]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="435" y="95" width="115" height="25" forecolor="#D35400" uuid="0a8ab2aa-bcaa-49e7-89a0-ff643c01f1d1"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{PARAM_BAHAN_LARIS}]]></textFieldExpression>
+			</textField>
+		</band>
+	</title>
+	<columnHeader>
+		<band height="25" splitType="Stretch">
+			<rectangle>
+				<reportElement x="0" y="0" width="555" height="25" backcolor="#34495E" uuid="4abd755f-3614-4273-84d9-e76fcd286322"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="0" y="0" width="100" height="25" forecolor="#FFFFFF" uuid="95e27cf4-264f-4f83-8747-10d08e6f4694"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font isBold="true"/>
+				</textElement>
+				<text><![CDATA[ID BAHAN]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="100" y="0" width="180" height="25" forecolor="#FFFFFF" uuid="6791faa6-637d-491c-b429-5b7d879ad6e8"/>
+				<textElement textAlignment="Left" verticalAlignment="Middle">
+					<font isBold="true"/>
+					<paragraph leftIndent="10"/>
+				</textElement>
+				<text><![CDATA[NAMA BAHAN BAKU]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="280" y="0" width="90" height="25" forecolor="#FFFFFF" uuid="95e94943-378b-46a3-a91c-bcbb7dc55b3e"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle">
+					<font isBold="true"/>
+					<paragraph rightIndent="10"/>
+				</textElement>
+				<text><![CDATA[STOK FISIK]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="370" y="0" width="85" height="25" forecolor="#FFFFFF" uuid="2a90dcb3-40f1-447f-b115-a741ae90d79f"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font isBold="true"/>
+				</textElement>
+				<text><![CDATA[SATUAN]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="455" y="0" width="100" height="25" forecolor="#FFFFFF" uuid="2905ac1f-8223-4777-9667-d2baa22c4c9a"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font isBold="true"/>
+				</textElement>
+				<text><![CDATA[STATUS]]></text>
+			</staticText>
+		</band>
+	</columnHeader>
+	<detail>
+		<band height="22" splitType="Stretch">
+			<textField>
+				<reportElement x="0" y="0" width="100" height="22" uuid="0b4fbeaf-2f8c-4b08-82b5-64484d2ed619"/>
+				<box>
+					<bottomPen lineWidth="0.5" lineColor="#E0E0E0"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="9"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{id_bahan}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="100" y="0" width="180" height="22" uuid="66d158ae-fd35-4ce7-8e36-7675650bdce7"/>
+				<box>
+					<bottomPen lineWidth="0.5" lineColor="#E0E0E0"/>
+				</box>
+				<textElement textAlignment="Left" verticalAlignment="Middle">
+					<font size="9"/>
+					<paragraph leftIndent="10"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{nama_bahan}]]></textFieldExpression>
+			</textField>
+			<textField pattern="#,##0.00">
+				<reportElement x="280" y="0" width="90" height="22" uuid="4d96acce-2e83-4dd6-998f-b297b0b67786"/>
+				<box>
+					<bottomPen lineWidth="0.5" lineColor="#E0E0E0"/>
+				</box>
+				<textElement textAlignment="Right" verticalAlignment="Middle">
+					<font size="9"/>
+					<paragraph rightIndent="10"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{stok}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="370" y="0" width="85" height="22" uuid="0755b0f6-4442-44ae-b285-8ebd884e6cf9"/>
+				<box>
+					<bottomPen lineWidth="0.5" lineColor="#E0E0E0"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="9"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{satuan}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="455" y="0" width="100" height="22" uuid="74f89b4e-a705-4ffa-baa5-cb6e09049f19"/>
+				<box>
+					<bottomPen lineWidth="0.5" lineColor="#E0E0E0"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{stok} <= 0 ? "Habis" : ($F{stok} < 10 ? "Kritis" : ($F{stok} < 25 ? "Menipis" : "Aman"))]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<pageFooter>
+		<band height="30" splitType="Stretch">
+			<textField>
+				<reportElement x="350" y="5" width="205" height="20" forecolor="#7F8C8D" uuid="7bd5795a-7775-4c25-8d0b-6ace2b84e035"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"/>
+				<textFieldExpression><![CDATA["Halaman " + $V{PAGE_NUMBER}]]></textFieldExpression>
+			</textField>
+		</band>
+	</pageFooter>
+</jasperReport>

@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="LaporanAnalisisKeuangan" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="7f9b8c2d-93a4-4b5c-ae1d-3e4f5a6b7c8d">
+	<property name="com.jaspersoft.studio.data.defaultdataadapter" value="One Empty Record"/>
+	<parameter name="PARAM_OMZET" class="java.lang.Double"/>
+	<parameter name="PARAM_PENGELUARAN" class="java.lang.Double"/>
+	<parameter name="PARAM_LABA_KOTOR" class="java.lang.Double"/>
+	<queryString>
+		<![CDATA[SELECT waktu, tipe, ref_id, deskripsi, jumlah FROM (
+    SELECT t.tanggal AS waktu, 'MASUK' AS tipe, t.id_transaksi AS ref_id, CONCAT(u.nama_user, ' (Kasir): Penjualan Restoran') AS deskripsi, t.total_harga AS jumlah FROM transaksi t JOIN user u ON t.id_user = u.id_user 
+    UNION ALL 
+    SELECT p.tanggal_pembelian AS waktu, 'KELUAR' AS tipe, p.id_pembelian AS ref_id, CONCAT(u.nama_user, ' (Admin): Restock Bahan ke ', s.nama_supplier) AS deskripsi, p.total_beli AS jumlah FROM pembelian_bahan p JOIN user u ON p.id_user = u.id_user JOIN supplier s ON p.id_supplier = s.id_supplier
+) AS buku_kas ORDER BY waktu DESC LIMIT 150]]>
+	</queryString>
+	<field name="waktu" class="java.sql.Timestamp"/>
+	<field name="tipe" class="java.lang.String"/>
+	<field name="ref_id" class="java.lang.String"/>
+	<field name="deskripsi" class="java.lang.String"/>
+	<field name="jumlah" class="java.lang.Double"/>
+	<background>
+		<band splitType="Stretch"/>
+	</background>
+	<title>
+		<band height="150" splitType="Stretch">
+			<rectangle>
+				<reportElement x="0" y="0" width="555" height="50" backcolor="#2C3E50" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="15" y="10" width="300" height="30" forecolor="#FFFFFF" uuid="2b3c4d5e-6f7a-8b9c-0d1e-2f3a4b5c6d7e"/>
+				<textElement verticalAlignment="Middle">
+					<font fontName="SansSerif" size="16" isBold="true"/>
+				</textElement>
+				<text><![CDATA[LAPORAN ANALISIS KEUANGAN & KAS]]></text>
+			</staticText>
+			<textField pattern="dd/MM/yyyy HH:mm:ss">
+				<reportElement x="390" y="15" width="150" height="20" forecolor="#FFFFFF" uuid="3c4d5e6f-7a8b-9c0d-1e2f-3a4b5c6d7e8f"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"/>
+				<textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression>
+			</textField>
+			<rectangle radius="6">
+				<reportElement x="0" y="70" width="170" height="60" backcolor="#FAFAFA" uuid="4d5e6f7a-8b9c-0d1e-2f3a-4b5c6d7e8f9a"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineColor="#E0E0E0"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="5" y="75" width="160" height="15" forecolor="#7F8C8D" uuid="5e6f7a8b-9c0d-1e2f-3a4b-5c6d7e8f9a0b"/>
+				<textElement textAlignment="Center">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<text><![CDATA[TOTAL PENDAPATAN (OMZET)]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="5" y="95" width="160" height="25" forecolor="#27AE60" uuid="6f7a8b9c-0d1e-2f3a-4b5c-6d7e8f9a0b1c"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="11" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Rp " + java.lang.String.format("%,.0f", $P{PARAM_OMZET})]]></textFieldExpression>
+			</textField>
+			<rectangle radius="6">
+				<reportElement x="192" y="70" width="170" height="60" backcolor="#FAFAFA" uuid="7a8b9c0d-1e2f-3a4b-5c6d-7e8f9a0b1c2d"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineColor="#E0E0E0"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="197" y="75" width="160" height="15" forecolor="#7F8C8D" uuid="8b9c0d1e-2f3a-4b5c-6d7e-8f9a0b1c2d3e"/>
+				<textElement textAlignment="Center">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<text><![CDATA[TOTAL PENGELUARAN (RE-STOCK)]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="197" y="95" width="160" height="25" forecolor="#C0392B" uuid="9c0d1e2f-3a4b-5c6d-7e8f-9a0b1c2d3e4f"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="11" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Rp " + java.lang.String.format("%,.0f", $P{PARAM_PENGELUARAN})]]></textFieldExpression>
+			</textField>
+			<rectangle radius="6">
+				<reportElement x="385" y="70" width="170" height="60" backcolor="#FAFAFA" uuid="0d1e2f3a-4b5c-6d7e-8f9a-0b1c2d3e4f5a"/>
+				<graphicElement>
+					<pen lineWidth="1.0" lineColor="#E0E0E0"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="390" y="75" width="160" height="15" forecolor="#7F8C8D" uuid="1e2f3a4b-5c6d-7e8f-9a0b-1c2d3e4f5a6b"/>
+				<textElement textAlignment="Center">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<text><![CDATA[LABA / RUGI KOTOR RESTORAN]]></text>
+			</staticText>
+			<textField>
+				<reportElement x="390" y="95" width="160" height="25" uuid="2f3a4b5c-6d7e-8f9a-0b1c-2d3e4f5a6b7c"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="11" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{PARAM_LABA_KOTOR}.toString().contains("-") ? ("-Rp " + java.lang.String.format("%,.0f", java.lang.Math.abs($P{PARAM_LABA_KOTOR}))) : ("Rp " + java.lang.String.format("%,.0f", $P{PARAM_LABA_KOTOR}))]]></textFieldExpression>
+			</textField>
+		</band>
+	</title>
+	<columnHeader>
+		<band height="25" splitType="Stretch">
+			<rectangle>
+				<reportElement x="0" y="0" width="555" height="25" backcolor="#34495E" uuid="3a4b5c6d-7e8f-9a0b-1c2d-3e4f5a6b7c8d"/>
+				<graphicElement>
+					<pen lineWidth="0.0"/>
+				</graphicElement>
+			</rectangle>
+			<staticText>
+				<reportElement x="0" y="0" width="110" height="25" forecolor="#FFFFFF" uuid="4b5c6d7e-8f9a-0b1c-2d3e-4f5a6b7c8d9e"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="9" isBold="true"/>
+				</textElement>
+				<text><![CDATA[WAKTU MUTASI]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="110" y="0" width="60" height="25" forecolor="#FFFFFF" uuid="5b6c7d8e-9f0a-1b2c-3d4e-5f6a7b8c9d0e"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="9" isBold="true"/>
+				</textElement>
+				<text><![CDATA[TIPE]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="170" y="0" width="90" height="25" forecolor="#FFFFFF" uuid="6b7c8d9e-0f1a-2b3c-4d5e-6f7a8b9c0d1e"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="9" isBold="true"/>
+				</textElement>
+				<text><![CDATA[REFERENSI ID]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="260" y="0" width="190" height="25" forecolor="#FFFFFF" uuid="7b8c9d0e-1f2a-3b4c-5d6e-7f8a9b0c1d2e"/>
+				<textElement textAlignment="Left" verticalAlignment="Middle">
+					<font size="9" isBold="true"/>
+					<paragraph leftIndent="10"/>
+				</textElement>
+				<text><![CDATA[DESKRIPSI OPERASIONAL]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="450" y="0" width="105" height="25" forecolor="#FFFFFF" uuid="8b9c0d1e-2f3a-4b5c-6d7e-8f9a0b1c2d3e"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="9" isBold="true"/>
+				</textElement>
+				<text><![CDATA[JUMLAH ALOKASI]]></text>
+			</staticText>
+		</band>
+	</columnHeader>
+	<detail>
+		<band height="22" splitType="Stretch">
+			<textField pattern="dd/MM/yyyy HH:mm:ss">
+				<reportElement x="0" y="0" width="110" height="22" uuid="9b0c1d2e-3f4a-5b6c-7d8e-9f0a1b2c3d4e"/>
+				<box>
+					<bottomPen lineWidth="0.5" lineColor="#E0E0E0"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{waktu}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="110" y="0" width="60" height="22" uuid="0c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"/>
+				<box>
+					<bottomPen lineWidth="0.5" lineColor="#E0E0E0"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="8" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{tipe}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="170" y="0" width="90" height="22" uuid="1c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"/>
+				<box>
+					<bottomPen lineWidth="0.5" lineColor="#E0E0E0"/>
+				</box>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{ref_id}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="260" y="0" width="190" height="22" uuid="2c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"/>
+				<box>
+					<bottomPen lineWidth="0.5" lineColor="#E0E0E0"/>
+				</box>
+				<textElement textAlignment="Left" verticalAlignment="Middle">
+					<font size="8"/>
+					<paragraph leftIndent="10"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{deskripsi}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="450" y="0" width="105" height="22" uuid="3c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"/>
+				<box>
+					<bottomPen lineWidth="0.5" lineColor="#E0E0E0"/>
+				</box>
+				<textElement textAlignment="Right" verticalAlignment="Middle">
+					<font size="8" isBold="true"/>
+					<paragraph rightIndent="10"/>
+				</textElement>
+				<textFieldExpression><![CDATA[($F{tipe}.equals("MASUK") ? "+ Rp " : "- Rp ") + java.lang.String.format("%,.0f", $F{jumlah})]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<pageFooter>
+		<band height="30" splitType="Stretch">
+			<textField>
+				<reportElement x="350" y="5" width="205" height="20" forecolor="#7F8C8D" uuid="4c1d2e3f-4a5b-6c7d-8e9f-0a1b2c3d4e5f"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle"/>
+				<textFieldExpression><![CDATA["Halaman " + $V{PAGE_NUMBER}]]></textFieldExpression>
+			</textField>
+		</band>
+	</pageFooter>
+</jasperReport>
