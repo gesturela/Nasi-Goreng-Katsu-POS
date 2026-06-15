@@ -8809,25 +8809,25 @@ public void configureAccessByRole(String role) {
             case 0:
             {
                 setupDashboardAdminFrame();
-                System.out.println("[DEBUG] Dashboard Admin tab selected, setupDashboardAdminFrame() called.");
+                System.out.println("Tab Index: 0 - Dashboard Admin");
                 return;
             }
             case 1:
             {
                 setupMasterBahanFrame();
-                System.out.println("[DEBUG] Master Bahan tab selected, setupMasterBahanFrame() called.");
+                System.out.println("Tab Index: 1 - Master Bahan");
                 return;
             }
             case 2:
             {
                 setupTransaksiPenjualanFrame();
-                System.out.println("[DEBUG] Transaksi Penjualan tab selected, setupTransaksiPenjualanFrame() called.");
+                System.out.println("Tab Index: 2 - Transaksi Penjualan");
                 return;
             }
             case 3:
             {
                 setupLaporanPenjualanFrame();
-                System.out.println("[DEBUG] Laporan Penjualan tab selected, setupLaporanPenjualanFrame() called.");
+                System.out.println("Tab Index: 3 - Laporan Penjualan");
                 return;
             }
         }
