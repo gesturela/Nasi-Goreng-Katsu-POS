@@ -35,7 +35,9 @@ public class LoginController {
                             if (role != null && (role.equalsIgnoreCase("Admin") || role.equalsIgnoreCase("Kasir"))) {
                                 DashboardFrame dashboardFrame = new DashboardFrame();
                                 dashboardFrame.configureAccessByRole(role);
-                                dashboardFrame.setSize(1280, 1024);
+                                
+                                dashboardFrame.setExtendedState(javax.swing.JFrame.MAXIMIZED_BOTH); 
+                                
                                 dashboardFrame.setLocationRelativeTo(null);
                                 dashboardFrame.setVisible(true);
                                 return true;
