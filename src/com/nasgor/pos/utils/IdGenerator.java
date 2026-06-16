@@ -46,7 +46,7 @@ public class IdGenerator
 
     public static String generatedMenuId() 
     {
-        String prefix = "MNU-";
+        String prefix = "MN-";
         int lastId = 0;
 
         try (Connection conn = DatabaseConfig.getConnection();
@@ -74,7 +74,7 @@ public class IdGenerator
 
     public static String generatedKategoriId() 
     {
-        String prefix = "CAT-";
+        String prefix = "KAT-";
         int lastId = 0;
 
         try (Connection conn = DatabaseConfig.getConnection();
