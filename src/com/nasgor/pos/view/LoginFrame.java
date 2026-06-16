@@ -111,24 +111,49 @@ public class LoginFrame extends javax.swing.JFrame {
 
     private void buttonLoginActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_buttonLoginActionPerformed
         
+        // ========================================================================
+        // VALIDASI INPUT FORM AUTENTIKASI (Hierarchical Validation Flow)
+        // ========================================================================
+        String usernameTxt = inputUsername.getText().trim();
+        String passwordTxt = String.valueOf(inputPassword.getPassword());
+
+        // Deklarasi status boolean untuk mempermudah pengecekan logika branching
+        boolean isUsernameEmpty = usernameTxt.isEmpty() || usernameTxt.equalsIgnoreCase("Masukkan username");
+        boolean isPasswordEmpty = passwordTxt.isEmpty() || passwordTxt.equals("Password");
+
+        // Kondisi 1: KEDUA FIELD KOSONG (Username & Password belum diisi)
+        if (isUsernameEmpty && isPasswordEmpty) 
+        {
+            JOptionPane.showMessageDialog(this, 
+                "Username dan Password tidak boleh kosong!", 
+                "Peringatan Validasi",
+                JOptionPane.WARNING_MESSAGE
+            );
+            inputUsername.requestFocus(); // Fokuskan kursor pertama kali ke username
+            return;
+        } 
         
-        if(inputUsername.getText().equals("Masukkan username") || String.valueOf(inputPassword.getPassword()).isEmpty())
+        // Kondisi 2: HANYA USERNAME YANG KOSONG
+        else if (isUsernameEmpty) 
         {
             JOptionPane.showMessageDialog(this, 
                 "Username tidak boleh kosong!", 
-                "Peringatan",
+                "Peringatan Validasi",
                 JOptionPane.WARNING_MESSAGE
             );
+            inputUsername.requestFocus();
             return;
-        }
+        } 
         
-        if(String.valueOf(inputPassword.getPassword()).isEmpty() || String.valueOf(inputPassword.getPassword()).equals("Password"))
+        // Kondisi 3: HANYA PASSWORD YANG KOSONG
+        else if (isPasswordEmpty) 
         {
             JOptionPane.showMessageDialog(this, 
                 "Password tidak boleh kosong!", 
-                "Peringatan",
+                "Peringatan Validasi",
                 JOptionPane.WARNING_MESSAGE
             );
+            inputPassword.requestFocus();
             return;
         }
         
