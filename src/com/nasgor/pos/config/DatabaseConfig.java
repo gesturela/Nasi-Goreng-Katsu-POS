@@ -7,7 +7,7 @@ import java.sql.SQLException;
 public class DatabaseConfig 
 {
     // Konfigurasi parameter database
-    private static final String URL = "jdbc:mysql://localhost:3306/nasgorkatsu_sample";
+    private static final String URL = "jdbc:mysql://localhost:3306/nasgor_katsu";
     private static final String USER = "root";
     private static final String PASS = "";
 

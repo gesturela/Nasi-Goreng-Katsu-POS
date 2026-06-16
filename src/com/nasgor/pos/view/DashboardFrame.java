@@ -65,7 +65,7 @@ public class DashboardFrame extends javax.swing.JFrame {
         labelUserRole.setText("Role " + UserSession.getRole());
     }
 
-public void configureAccessByRole(String role) {
+    public void configureAccessByRole(String role) {
         boolean isAdmin = role != null && role.equalsIgnoreCase("Admin");
 
         if (!isAdmin) {
@@ -598,6 +598,7 @@ public void configureAccessByRole(String role) {
             this.setCursor(java.awt.Cursor.getDefaultCursor());
         }
     }
+    
     public void setupLaporanPembelianFrame() {
         // Set cursor loading untuk memberikan feedback visual ke user
         this.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
